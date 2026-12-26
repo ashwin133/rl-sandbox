@@ -1,6 +1,6 @@
 [project]
 name = "rl-sandbox"
-version = "0.2.0"
+version = "0.2.1"
 description = "A toolbox for training, evaluating, and comparing reinforcement learning algorithms"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
@@ -33,6 +33,26 @@ executor = { type = "simple" }
 run-sim= "python -m rl_sandbox run-sim"
 log-playback = "python -m rl_sandbox playback-from-logs"
 train = "python -m rl_sandbox train"
+_tempdir = "mktemp -d"
+
+[tool.poe.tasks.test-wheel]
+env = { PYTHONPATH = "" }
+uses = { workdir = "_tempdir" }
+# Always clean up, but propagate failures from the build or tests.
+ignore_fail = "return_non_zero"
+sequence = [
+    "_check-wheel",
+    { cmd = 'rm -r -- "$workdir"' },
+]
+
+[tool.poe.tasks._check-wheel]
+env = { WHEEL_DIST = { default = "${workdir}/dist" } }
+sequence = [
+    { cmd = "uv build --out-dir $WHEEL_DIST" },
+    { cmd = "uv export --locked --no-emit-project --no-hashes -o $workdir/constraints.txt --quiet" },
+    { cmd = "cp -R tests pyproject.toml .python-version $workdir" },
+    { cwd = "$WHEEL_DIST", cmd = "uv tool run --directory $workdir --isolated -c constraints.txt --with *.whl pytest -v tests" },
+]
 
 [tool.pyrefly]
 project-includes = [

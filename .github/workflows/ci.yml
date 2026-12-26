@@ -15,6 +15,8 @@ jobs:
   test:
     name: Test (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
     strategy:
       fail-fast: false
       matrix:
@@ -43,5 +45,20 @@ jobs:
       - name: Pyrefly type check
         run: uv run pyrefly check
 
-      - name: Pytest
-        run: uv run pytest -v
+      - name: Build distributions and test installed wheel
+        env:
+          WHEEL_DIST: ${{ runner.temp }}/dist
+        run: |
+          mkdir -p models
+          touch models/checkpoint.pt
+          uv run poe test-wheel
+
+      - name: Check that distributions exclude checkpoints
+        run: |
+          cd "$RUNNER_TEMP/dist"
+          unzip -Z1 *.whl > wheel.txt
+          tar -tzf *.tar.gz > sdist.txt
+          if grep '^models/' wheel.txt || grep -E '^[^/]+/models/' sdist.txt; then
+            echo "::error::Distribution contains generated checkpoints"
+            exit 1
+          fi

@@ -104,3 +104,15 @@ Plan: `feature_plans/010_api_docs_20260504/plan.md`
 - [x] Removed the unintended `default.gitignore` release asset
 - [x] Restricted future release uploads to `*.whl` and `*.tar.gz`
 - [x] Enabled GitHub Pages from `gh-pages` at `/`; HTTPS site verified at `https://ashwin133.github.io/rl-sandbox/` (2026-08-09)
+
+## Release 0.2.1 Preparation — DONE (2026-12-26 19:58 UTC)
+
+- [x] Reproduced missing model sources in both 0.2.0 archives and scoped checkpoint exclusion to the repository root.
+- [x] Added CI archive and isolated import checks. Ruff, Pyrefly, 140 unit tests and the packaging check passed locally.
+- [x] Prepared version 0.2.1 for review. Tagging and publication await approval and merge.
+- [x] Replaced source inventory and import lists with the existing suite in an isolated wheel environment. All 140 tests passed from the checkout and the installed wheel (2026-12-26 20:08 UTC).
+- [x] Added the packaging marker and Poe task, and switched CI to one installed suite run. Local checks passed with 3 marked tests and 143 combined (2026-12-26 20:16 UTC).
+- [x] Replaced the Bash runner with shared Poe tasks using isolated uv installs. Packaging-only and full wheel runs passed (2026-12-26 20:23 UTC).
+- [x] Verified Poe removes the temporary wheel directory on success and after a deliberate pytest failure while returning status 1 (2026-12-26 20:26 UTC).
+- [x] Applied the packaging marker to each test individually for readability (2026-12-26 20:42 UTC).
+- [x] Removed packaging-specific tests, marker and command. CI runs the existing 140 tests against the wheel and checks both archives for checkpoints (2026-12-26 20:54 UTC).
