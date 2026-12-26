@@ -45,11 +45,8 @@ jobs:
       - name: Pyrefly type check
         run: uv run pyrefly check
 
-      - name: Pytest
-        run: uv run pytest -v
-
-      - name: Test installed wheel
+      - name: Build distributions and test installed wheel
         run: |
           mkdir -p models
           touch models/checkpoint.pt
-          uv run python tests/check_packaging.py
+          bash scripts/test-wheel.sh

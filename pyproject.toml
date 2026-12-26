@@ -33,6 +33,11 @@ executor = { type = "simple" }
 run-sim= "python -m rl_sandbox run-sim"
 log-playback = "python -m rl_sandbox playback-from-logs"
 train = "python -m rl_sandbox train"
+test-packaging = "bash scripts/test-wheel.sh -m packaging"
+
+[tool.pytest.ini_options]
+markers = ["packaging: requires a clean wheel installation and built archives"]
+addopts = "-m 'not packaging'"
 
 [tool.pyrefly]
 project-includes = [
