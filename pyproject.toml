@@ -39,12 +39,19 @@ _tempdir = "mktemp -d"
 [tool.poe.tasks.test-wheel]
 env = { PYTHONPATH = "" }
 uses = { workdir = "_tempdir" }
+# Always clean up, but propagate failures from the build or tests.
+ignore_fail = "return_non_zero"
+sequence = [
+    "_check-wheel",
+    { cmd = 'rm -r -- "$workdir"' },
+]
+
+[tool.poe.tasks._check-wheel]
 sequence = [
     { cmd = "uv build --out-dir $workdir/dist" },
     { cmd = "uv export --locked --no-emit-project --no-hashes -o $workdir/constraints.txt --quiet" },
     { cmd = "cp -R tests pyproject.toml .python-version $workdir" },
     { cwd = "$workdir", cmd = "uv tool run --isolated -c constraints.txt --with dist/*.whl pytest -o addopts= -v tests" },
-    { cmd = 'rm -r -- "$workdir"' },
 ]
 
 [tool.pytest.ini_options]
