@@ -94,5 +94,5 @@ uv run mkdocs build --strict
 
 Tests use pytest, mock matplotlib at `rl_sandbox.render`, and run async components with `asyncio.run()` plus explicit task cancellation where needed.
 
-Hatchling applies the root `.gitignore` during builds. Keep `/models/` anchored so checkpoints stay out of distributions and `rl_sandbox/models/` ships. CI runs `uv run poe test-wheel` to test the installed wheel outside the checkout. Each archive and install check uses `@pytest.mark.packaging` for selection via `uv run poe test-packaging`. Plain pytest skips these checks.
-The outer Poe sequence cleans up the temporary directory and propagates failures from the inner build and test sequence.
+Hatchling applies the root `.gitignore` during builds. Keep `/models/` anchored so checkpoints stay out of distributions and `rl_sandbox/models/` ships. CI runs `uv run poe test-wheel` to test the installed wheel outside the checkout. CI sets `WHEEL_DIST` to keep both archives in the runner's temporary directory for a separate checkpoint exclusion check.
+The outer Poe sequence cleans up the temporary test directory and propagates failures from the inner build and test sequence.

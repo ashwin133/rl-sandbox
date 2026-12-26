@@ -115,3 +115,4 @@ Plan: `feature_plans/010_api_docs_20260504/plan.md`
 - [x] Replaced the Bash runner with shared Poe tasks using isolated uv installs. Packaging-only and full wheel runs passed (2026-12-26 20:23 UTC).
 - [x] Verified Poe removes the temporary wheel directory on success and after a deliberate pytest failure while returning status 1 (2026-12-26 20:26 UTC).
 - [x] Applied the packaging marker to each test individually for readability (2026-12-26 20:42 UTC).
+- [x] Removed packaging-specific tests, marker and command. CI runs the existing 140 tests against the wheel and checks both archives for checkpoints (2026-12-26 20:54 UTC).

@@ -190,9 +190,7 @@ Per the project guidelines (`.ai_agents/coding_guidelines.md`), every feature ch
 
 ## Releases
 
-Run `uv run poe test-packaging` to build both distributions and run only the tests marked `packaging` against a clean wheel installation. They verify that Python loads the installed package and that both archives exclude checkpoints. Plain `uv run pytest` skips these tests.
-
-CI runs `uv run poe test-wheel` to run the full suite, including packaging tests, once outside the checkout.
+Run `uv run poe test-wheel` to build both distributions and run the same pytest suite against the installed wheel outside the checkout. CI also verifies that neither archive contains root-level `models/` checkpoints.
 
 Releases are built from version tags by `.github/workflows/release.yml`. Keep the tag aligned with the version in `pyproject.toml`, merge the version change into `main`, then create and push an annotated tag:
 
