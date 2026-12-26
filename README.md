@@ -190,7 +190,7 @@ Per the project guidelines (`.ai_agents/coding_guidelines.md`), every feature ch
 
 ## Releases
 
-Run `uv run pytest tests/check_packaging.py` to check the wheel and source archive and test public imports from a clean wheel installation.
+Run `uv run python tests/check_packaging.py` to check both archives for checkpoints and run the full test suite against a clean wheel installation outside the checkout.
 
 Releases are built from version tags by `.github/workflows/release.yml`. Keep the tag aligned with the version in `pyproject.toml`, merge the version change into `main`, then create and push an annotated tag:
 

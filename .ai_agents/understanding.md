@@ -94,4 +94,4 @@ uv run mkdocs build --strict
 
 Tests use pytest, mock matplotlib at `rl_sandbox.render`, and run async components with `asyncio.run()` plus explicit task cancellation where needed.
 
-Hatchling applies the root `.gitignore` during builds. Keep `/models/` anchored so checkpoints stay out of distributions and `rl_sandbox/models/` ships. CI runs `uv run pytest tests/check_packaging.py` separately to check both archives and import from a clean wheel installation outside the checkout.
+Hatchling applies the root `.gitignore` during builds. Keep `/models/` anchored so checkpoints stay out of distributions and `rl_sandbox/models/` ships. CI runs `uv run python tests/check_packaging.py` separately to check both archives for checkpoints and run the full test suite against a clean wheel installation outside the checkout.

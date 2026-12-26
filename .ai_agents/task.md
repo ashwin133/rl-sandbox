@@ -110,3 +110,4 @@ Plan: `feature_plans/010_api_docs_20260504/plan.md`
 - [x] Reproduced missing model sources in both 0.2.0 archives and scoped checkpoint exclusion to the repository root.
 - [x] Added CI archive and isolated import checks. Ruff, Pyrefly, 140 unit tests and the packaging check passed locally.
 - [x] Prepared version 0.2.1 for review. Tagging and publication await approval and merge.
+- [x] Replaced source inventory and import lists with the existing suite in an isolated wheel environment. All 140 tests passed from the checkout and the installed wheel (2026-12-26 20:08 UTC).

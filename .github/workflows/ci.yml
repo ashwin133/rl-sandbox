@@ -48,8 +48,8 @@ jobs:
       - name: Pytest
         run: uv run pytest -v
 
-      - name: Check distributions and installed imports
+      - name: Test installed wheel
         run: |
           mkdir -p models
           touch models/checkpoint.pt
-          uv run pytest -v tests/check_packaging.py
+          uv run python tests/check_packaging.py
