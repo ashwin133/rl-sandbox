@@ -15,6 +15,8 @@ jobs:
   test:
     name: Test (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
     strategy:
       fail-fast: false
       matrix:
@@ -45,3 +47,9 @@ jobs:
 
       - name: Pytest
         run: uv run pytest -v
+
+      - name: Check distributions and installed imports
+        run: |
+          mkdir -p models
+          touch models/checkpoint.pt
+          uv run pytest -v tests/check_packaging.py

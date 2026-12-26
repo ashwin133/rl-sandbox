@@ -104,3 +104,9 @@ Plan: `feature_plans/010_api_docs_20260504/plan.md`
 - [x] Removed the unintended `default.gitignore` release asset
 - [x] Restricted future release uploads to `*.whl` and `*.tar.gz`
 - [x] Enabled GitHub Pages from `gh-pages` at `/`; HTTPS site verified at `https://ashwin133.github.io/rl-sandbox/` (2026-08-09)
+
+## Release 0.2.1 Preparation — DONE (2026-12-26 19:58 UTC)
+
+- [x] Reproduced missing model sources in both 0.2.0 archives and scoped checkpoint exclusion to the repository root.
+- [x] Added CI archive and isolated import checks. Ruff, Pyrefly, 140 unit tests and the packaging check passed locally.
+- [x] Prepared version 0.2.1 for review. Tagging and publication await approval and merge.
