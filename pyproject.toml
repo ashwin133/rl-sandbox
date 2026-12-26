@@ -33,7 +33,19 @@ executor = { type = "simple" }
 run-sim= "python -m rl_sandbox run-sim"
 log-playback = "python -m rl_sandbox playback-from-logs"
 train = "python -m rl_sandbox train"
-test-packaging = "bash scripts/test-wheel.sh -m packaging"
+test-packaging = { ref = "test-wheel", env = { PYTEST_ADDOPTS = "-m packaging" } }
+_tempdir = "mktemp -d"
+
+[tool.poe.tasks.test-wheel]
+env = { PYTHONPATH = "" }
+uses = { workdir = "_tempdir" }
+sequence = [
+    { cmd = "uv build --out-dir $workdir/dist" },
+    { cmd = "uv export --locked --no-emit-project --no-hashes -o $workdir/constraints.txt --quiet" },
+    { cmd = "cp -R tests pyproject.toml .python-version $workdir" },
+    { cwd = "$workdir", cmd = "uv tool run --isolated -c constraints.txt --with dist/*.whl pytest -o addopts= -v tests" },
+    { cmd = 'rm -r -- "$workdir"' },
+]
 
 [tool.pytest.ini_options]
 markers = ["packaging: requires a clean wheel installation and built archives"]

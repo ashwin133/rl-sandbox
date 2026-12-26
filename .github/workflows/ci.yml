@@ -49,4 +49,4 @@ jobs:
         run: |
           mkdir -p models
           touch models/checkpoint.pt
-          bash scripts/test-wheel.sh
+          uv run poe test-wheel

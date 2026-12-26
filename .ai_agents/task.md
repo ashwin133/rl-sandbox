@@ -112,3 +112,4 @@ Plan: `feature_plans/010_api_docs_20260504/plan.md`
 - [x] Prepared version 0.2.1 for review. Tagging and publication await approval and merge.
 - [x] Replaced source inventory and import lists with the existing suite in an isolated wheel environment. All 140 tests passed from the checkout and the installed wheel (2026-12-26 20:08 UTC).
 - [x] Added the packaging marker and Poe task, and switched CI to one installed suite run. Local checks passed with 3 marked tests and 143 combined (2026-12-26 20:16 UTC).
+- [x] Replaced the Bash runner with shared Poe tasks using isolated uv installs. Packaging-only and full wheel runs passed (2026-12-26 20:23 UTC).
