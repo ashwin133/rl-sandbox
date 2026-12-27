@@ -23,6 +23,7 @@ class ScriptedEnv(gym.Env):
         self.action_space = gym.spaces.Discrete(2)
         self.scripted_rewards = scripted_rewards
         self.truncate_on_completion = truncate_on_completion
+        self.reset_options: list[dict[str, Any]] = []
         self.action_history: list[list[int]] = []
         self.episode_idx = -1  # The first reset starts episode zero.
         self.step_idx = 0
@@ -36,6 +37,7 @@ class ScriptedEnv(gym.Env):
 
         self.episode_idx = next_episode
         self.step_idx = 0
+        self.reset_options.append(options or {})
         self.action_history.append([])
         return np.array([0], dtype=np.float32), {}
 

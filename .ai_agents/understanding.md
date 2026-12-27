@@ -101,3 +101,7 @@ REINFORCE regression tests use `ScriptedEnv` in `tests/conftest.py` to replay fi
 
 Hatchling applies the root `.gitignore` during builds. Keep `/models/` anchored so checkpoints stay out of distributions and `rl_sandbox/models/` ships. CI runs `uv run poe test-wheel` to test the installed wheel outside the checkout. CI sets `WHEEL_DIST` to keep both archives in the runner's temporary directory for a separate checkpoint exclusion check.
 The outer Poe sequence cleans up the temporary test directory and propagates failures from the inner build and test sequence.
+
+## Episode identity during training
+
+ReinforceTrainer.train owns periodic and final evaluation scheduling. Each Gymnasium reset includes a frozen EpisodeContext in options["episode_context"]. Training indices are zero-based. Evaluation games reuse the preceding training index and count from zero within each batch. EvalResult.is_final distinguishes the final batch when the last training episode also triggers periodic evaluation. Recorders can select episodes from these labels without counting resets.
