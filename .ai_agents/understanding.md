@@ -94,5 +94,7 @@ uv run mkdocs build --strict
 
 Tests use pytest, mock matplotlib at `rl_sandbox.render`, and run async components with `asyncio.run()` plus explicit task cancellation where needed.
 
+REINFORCE regression tests use `ScriptedEnv` in `tests/conftest.py` to replay fixed rewards and record actions. The learning tests check known losses and the direction of real Adam updates. Evaluation tests check greedy decisions, frozen parameters and mode restoration. The CartPole integration test compares predictions after checkpoint loading.
+
 Hatchling applies the root `.gitignore` during builds. Keep `/models/` anchored so checkpoints stay out of distributions and `rl_sandbox/models/` ships. CI runs `uv run poe test-wheel` to test the installed wheel outside the checkout. CI sets `WHEEL_DIST` to keep both archives in the runner's temporary directory for a separate checkpoint exclusion check.
 The outer Poe sequence cleans up the temporary test directory and propagates failures from the inner build and test sequence.

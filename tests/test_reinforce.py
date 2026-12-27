@@ -13,6 +13,7 @@ from rl_sandbox.policy.reinforce import ReinforcePolicy
 from rl_sandbox.training.checkpoint import ALGORITHM_REINFORCE, Checkpoint
 from rl_sandbox.training.networks import PolicyNetwork
 from rl_sandbox.training.reinforce import ReinforceTrainer
+from tests.conftest import ScriptedEnv
 
 CARTPOLE_OBS_SIZE = 4
 CARTPOLE_ACTION_SIZE = 2
@@ -32,6 +33,20 @@ def _make_trainer(
 
 class TestReinforceTrainerComputeReturns:
     """Tests for discounted return computation."""
+
+    @pytest.mark.parametrize(
+        "rewards,gamma,expected",
+        [
+            ([0, 0, 1], 0.5, [0.25, 0.5, 1]),
+            ([1, -2, 1], 0.5, [0.25, -1.5, 1]),
+            ([1, -2, 1], 0.0, [1, -2, 1]),
+        ],
+        ids=["delayed", "mixed-sign", "zero-discount"],
+    )
+    def test_credit_assignment(
+        self, rewards: list[float], gamma: float, expected: list[float]
+    ) -> None:
+        assert ReinforceTrainer.compute_returns(rewards, gamma) == expected
 
     def test_single_reward(self) -> None:
         trainer: ReinforceTrainer = _make_trainer()
@@ -101,6 +116,30 @@ class TestReinforceTrainerTrain:
         trainer = _make_trainer(num_episodes=2)
         result = trainer.train()
         assert result.env_spec.env_id == "CartPole-v1"
+
+
+@pytest.mark.usefixtures("fixed_rng")
+class TestTrainingResults:
+    @pytest.mark.parametrize("threshold,solved", [(2.0, True), (2.01, False)])
+    def test_solved_uses_trailing_training_rewards(
+        self, threshold: float, solved: bool
+    ) -> None:
+        # The first episode exceeds the threshold. All four must still run.
+        env = ScriptedEnv((100.0,), (1.0,), (2.0,), (3.0,), *[(50.0,)] * 5)
+        result = env.trainer(count=4, window=3, threshold=threshold).train()
+        assert [ep.total_reward for ep in result.episodes] == [100, 1, 2, 3]
+        assert result.evaluations[0].mean_reward == 50.0
+        assert result.final_avg_reward == 2.0
+        assert result.solved is solved
+
+    def test_periodic_evaluation_excluded_from_training_window(self) -> None:
+        env = ScriptedEnv(*([(1.0,)] * 50 + [(99.0,)] * 5 + [(3.0,)] + [(42.0,)] * 5))
+        result = env.trainer(count=51, window=2).train()
+        assert [ev.episode for ev in result.evaluations] == [49, 50]
+        assert [ev.mean_reward for ev in result.evaluations] == [99, 42]
+        assert len(result.episodes) == 51
+        assert result.final_avg_reward == 2.0
+        assert not result.solved
 
 
 class TestReinforcePolicy:
