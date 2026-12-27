@@ -121,3 +121,8 @@ Plan: `feature_plans/010_api_docs_20260504/plan.md`
 
 - [x] Added 28 cases covering episode boundaries, action selection, returns, gradients, evaluation, training results and checkpoint reuse. The full suite passed 168 tests.
 - [x] Verified that tests fail for nine isolated changes to the trainer, including disabling Adam, reversing the loss sign, skipping normalisation and updating weights during evaluation. Production code is unchanged.
+
+## REINFORCE training loop — DONE (2026-12-27 00:57 UTC)
+
+- [x] Paired decisions with rewards, moved action selection into the policy and shared checkpoint validation. The trainer still runs the episode, evaluation and optimiser directly.
+- [x] Verified exact agreement with 5e88ef1 on three seeded scripted runs of 52 training episodes each. All 171 tests passed from source and the installed wheel. Ruff, Pyrefly and the strict documentation build passed.

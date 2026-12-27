@@ -15,9 +15,16 @@ from rl_sandbox.models.training import (
     TrainingConfig,
     TrainingResult,
 )
+from rl_sandbox.policy.reinforce import ReinforcePolicy
 from rl_sandbox.training.base import BaseTrainer
-from rl_sandbox.training.checkpoint import ALGORITHM_REINFORCE, Checkpoint
+from rl_sandbox.training.checkpoint import (
+    ALGORITHM_REINFORCE,
+    Checkpoint,
+    load_checkpoint,
+    save_checkpoint,
+)
 from rl_sandbox.training.networks import PolicyNetwork
+from rl_sandbox.training.trajectory import ReinforceTrajectory
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +62,7 @@ class ReinforceTrainer(BaseTrainer):
             action_size=action_size,
             hidden_size=config.hidden_size,
         )
+        self._policy = ReinforcePolicy(self._network)
         self._optimizer: optim.Adam = optim.Adam(
             self._network.parameters(), lr=config.learning_rate
         )
@@ -109,53 +117,29 @@ class ReinforceTrainer(BaseTrainer):
 
     def _run_episode(self, episode_idx: int) -> EpisodeMetrics:
         """Run one episode, collect log_probs and rewards, then update."""
-        log_probs: list[torch.Tensor] = []
-        rewards: list[float] = []
-        entropies: list[float] = []
-
+        trajectory = ReinforceTrajectory()
         obs, _info = self._env.reset()
-        done: bool = False
+        while True:
+            decision = self._policy.sample_for_training(obs)
+            obs, reward, terminated, truncated, _info = self._env.step(decision.action)
+            trajectory.append(decision, float(reward))
+            if terminated or truncated:
+                break
 
-        while not done:
-            obs_tensor: torch.Tensor = torch.tensor(obs, dtype=torch.float32).unsqueeze(
-                0
-            )
-            probs: torch.Tensor = self._network(obs_tensor)
-            dist: torch.distributions.Categorical = torch.distributions.Categorical(
-                probs
-            )
-            action: torch.Tensor = dist.sample()
-            log_prob: torch.Tensor = dist.log_prob(action)
-            entropies.append(dist.entropy().item())
-
-            obs, reward, terminated, truncated, _info = self._env.step(action.item())
-            done = terminated or truncated
-
-            log_probs.append(log_prob)
-            rewards.append(float(reward))
-
-        returns: list[float] = self.compute_returns(rewards, self._config.gamma)
-        returns_tensor: torch.Tensor = torch.tensor(returns, dtype=torch.float32)
-        if len(returns_tensor) > 1:
-            returns_tensor = (returns_tensor - returns_tensor.mean()) / (
-                returns_tensor.std() + 1e-8
-            )
-
-        loss: torch.Tensor = torch.zeros(1)
-        for log_prob, g in zip(log_probs, returns_tensor):
-            loss = loss - log_prob * g
+        returns = self.compute_returns(trajectory.rewards, self._config.gamma)
+        normalised = self._normalise_returns(returns)
+        loss = self._compute_loss(trajectory.log_probs, normalised)
 
         self._optimizer.zero_grad()
         loss.backward()
         self._optimizer.step()
 
-        mean_entropy: float = float(np.mean(entropies)) if entropies else 0.0
         return EpisodeMetrics(
             episode=episode_idx,
-            total_reward=sum(rewards),
-            steps=len(rewards),
+            total_reward=trajectory.total_reward,
+            steps=len(trajectory.steps),
             loss=loss.item(),
-            entropy=mean_entropy,
+            entropy=trajectory.mean_entropy,
         )
 
     def _evaluate(self, episode_idx: int) -> EvalResult:
@@ -168,12 +152,7 @@ class ReinforceTrainer(BaseTrainer):
                 done: bool = False
                 total_reward: float = 0.0
                 while not done:
-                    obs_tensor: torch.Tensor = torch.tensor(
-                        obs, dtype=torch.float32
-                    ).unsqueeze(0)
-                    with torch.no_grad():
-                        probs: torch.Tensor = self._network(obs_tensor)
-                    action: int = int(probs.argmax(dim=-1).item())
+                    action = self._policy.choose_greedy_action(obs)
                     obs, reward, terminated, truncated, _info = self._env.step(action)
                     done = terminated or truncated
                     total_reward += float(reward)
@@ -197,8 +176,27 @@ class ReinforceTrainer(BaseTrainer):
         g: float = 0.0
         for r in reversed(rewards):
             g = r + gamma * g
-            returns.insert(0, g)
+            returns.append(g)
+        returns.reverse()
         return returns
+
+    @staticmethod
+    def _normalise_returns(returns: list[float]) -> torch.Tensor:
+        """Keep single-step returns intact because sample deviation is undefined."""
+        values = torch.tensor(returns, dtype=torch.float32)
+        if len(values) <= 1:
+            return values
+        return (values - values.mean()) / (values.std() + 1e-8)
+
+    @staticmethod
+    def _compute_loss(
+        log_probs: list[torch.Tensor], returns: torch.Tensor
+    ) -> torch.Tensor:
+        """Weight each sampled action's log probability by its normalised return."""
+        loss = torch.zeros(1)
+        for log_prob, g in zip(log_probs, returns, strict=True):
+            loss = loss - log_prob * g
+        return loss
 
     def save_model(self, path: Path) -> None:
         """Save weights + algorithm + env identity in a self-describing checkpoint."""
@@ -210,20 +208,9 @@ class ReinforceTrainer(BaseTrainer):
             action_size=self._action_size,
             hidden_size=self._config.hidden_size,
         )
-        torch.save(checkpoint.model_dump(), path)
+        save_checkpoint(checkpoint, path)
 
     def load_model(self, path: Path) -> None:
         """Load policy network weights from a self-describing checkpoint."""
-        raw: dict = torch.load(path, weights_only=True)
-        checkpoint: Checkpoint = Checkpoint.model_validate(raw)
-        if checkpoint.algorithm != ALGORITHM_REINFORCE:
-            raise ValueError(
-                f"Checkpoint algorithm {checkpoint.algorithm!r} "
-                f"does not match trainer algorithm {ALGORITHM_REINFORCE!r}"
-            )
-        if checkpoint.env_id != self._spec.env_id:
-            raise ValueError(
-                f"Checkpoint env_id {checkpoint.env_id!r} "
-                f"does not match trainer env {self._spec.env_id!r}"
-            )
+        checkpoint = load_checkpoint(path, ALGORITHM_REINFORCE, self._spec.env_id)
         self._network.load_state_dict(checkpoint.state_dict)

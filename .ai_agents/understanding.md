@@ -45,12 +45,13 @@ rl_sandbox/
 ├── policy/
 │   ├── base.py          # BaseActionPolicy contract
 │   ├── random.py        # Random baseline policy
-│   └── reinforce.py     # Trained REINFORCE policy adapter
+│   └── reinforce.py     # Training, simulation and greedy action selection
 ├── training/
 │   ├── base.py          # BaseTrainer algorithm contract
 │   ├── reinforce.py     # REINFORCE trainer and evaluation loop
+│   ├── trajectory.py    # Decisions and rewards for one update
 │   ├── networks.py      # Current policy network
-│   └── checkpoint.py    # Algorithm-aware checkpoint schema
+│   └── checkpoint.py    # Checkpoint schema, storage and validation
 ├── episode.py           # Async episode and batch execution
 ├── file_ops.py          # Recording persistence
 ├── replay.py            # Environment-independent frame replay
@@ -64,7 +65,7 @@ rl_sandbox/
 ## Key Components
 
 - **`BaseTrainer` / `ReinforceTrainer`** — common training lifecycle and the first algorithm implementation. REINFORCE collects full trajectories, calculates discounted normalised returns, updates policy weights, records entropy, and runs deterministic evaluations.
-- **`BaseActionPolicy` / policies** — environment-facing action selection. `RandomActionPolicy` is a baseline; `ReinforcePolicy` wraps a trained network and validates checkpoint compatibility.
+- **`BaseActionPolicy` / policies** — environment-facing action selection. `RandomActionPolicy` is a baseline; `ReinforcePolicy` shares the trainer’s network. Only training keeps gradients. Each ReinforceTrajectory pairs decisions with rewards until the episode update.
 - **`BaseEnvApp` / `GymEnvApp`** — environment ownership and concurrency boundary, parameterised by `EnvSpec` rather than a specific task.
 - **`EpisodeRunner`** — algorithm-agnostic episode and batch execution with optional frame capture.
 - **`EnvSpec` / `SUPPORTED_ENVS`** — environment metadata for timing, reward thresholds, rolling evaluation windows, and episode caps.

@@ -1,4 +1,4 @@
-"""REINFORCE policy — wraps a trained PolicyNetwork as a BaseActionPolicy."""
+"""REINFORCE action selection for training, simulation and evaluation."""
 
 from pathlib import Path
 
@@ -7,45 +7,46 @@ import torch
 from gymnasium import spaces
 
 from rl_sandbox.policy.base import BaseActionPolicy
-from rl_sandbox.training.checkpoint import ALGORITHM_REINFORCE, Checkpoint
+from rl_sandbox.training.checkpoint import ALGORITHM_REINFORCE, load_checkpoint
 from rl_sandbox.training.networks import PolicyNetwork
+from rl_sandbox.training.trajectory import TrainingDecision
 
 
 class ReinforcePolicy(BaseActionPolicy):
-    """Policy that uses a trained PolicyNetwork to select actions.
-
-    Forward-passes the actual current observation through the network and
-    samples from the resulting categorical distribution.
-    """
+    """Use the same network for sampled and greedy actions."""
 
     def __init__(self, network: PolicyNetwork) -> None:
         self._network: PolicyNetwork = network
 
+    def _probabilities(self, observation: np.ndarray) -> torch.Tensor:
+        obs = torch.tensor(observation, dtype=torch.float32).unsqueeze(0)
+        return self._network(obs)
+
+    def sample_for_training(self, observation: np.ndarray) -> TrainingDecision:
+        """Sample an action and keep its log probability for backpropagation."""
+        dist = torch.distributions.Categorical(self._probabilities(observation))
+        action = dist.sample()
+        return TrainingDecision(
+            action=int(action.item()),
+            log_prob=dist.log_prob(action),
+            entropy=dist.entropy().item(),
+        )
+
     def choose_action(self, action_space: spaces.Space, observation: np.ndarray) -> int:
-        """Sample an action from the policy network's output distribution."""
-        obs_tensor: torch.Tensor = torch.tensor(
-            observation, dtype=torch.float32
-        ).unsqueeze(0)
+        """Sample an action during simulation."""
         with torch.no_grad():
-            probs: torch.Tensor = self._network(obs_tensor)
-        dist: torch.distributions.Categorical = torch.distributions.Categorical(probs)
-        return int(dist.sample().item())
+            dist = torch.distributions.Categorical(self._probabilities(observation))
+            return int(dist.sample().item())
+
+    def choose_greedy_action(self, observation: np.ndarray) -> int:
+        """Select the most probable action during deterministic evaluation."""
+        with torch.no_grad():
+            return int(self._probabilities(observation).argmax(dim=-1).item())
 
     @classmethod
     def load(cls, path: Path, expected_env_id: str) -> "ReinforcePolicy":
         """Load a trained policy from disk; raise if algorithm or env_id mismatch."""
-        raw: dict = torch.load(path, weights_only=True)
-        checkpoint: Checkpoint = Checkpoint.model_validate(raw)
-        if checkpoint.algorithm != ALGORITHM_REINFORCE:
-            raise ValueError(
-                f"Checkpoint algorithm {checkpoint.algorithm!r} "
-                f"is not a REINFORCE checkpoint (expected {ALGORITHM_REINFORCE!r})"
-            )
-        if checkpoint.env_id != expected_env_id:
-            raise ValueError(
-                f"Checkpoint env_id {checkpoint.env_id!r} "
-                f"does not match expected env {expected_env_id!r}"
-            )
+        checkpoint = load_checkpoint(path, ALGORITHM_REINFORCE, expected_env_id)
         network: PolicyNetwork = PolicyNetwork(
             obs_size=checkpoint.obs_size,
             action_size=checkpoint.action_size,

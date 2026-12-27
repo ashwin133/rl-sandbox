@@ -10,6 +10,12 @@ Training APIs provide the extension boundary for implementing and evaluating rei
 
 ::: rl_sandbox.training.reinforce
 
+## Episode data
+
+Each step pairs the sampled action with its reward. The policy keeps the log probability connected to the network so that `loss.backward()` can update it. The trainer discards the trajectory after each episode.
+
+::: rl_sandbox.training.trajectory
+
 ## Networks
 
 ::: rl_sandbox.training.networks

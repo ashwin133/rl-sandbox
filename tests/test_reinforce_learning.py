@@ -7,6 +7,8 @@ import pytest
 import torch
 from torch.distributions import Categorical
 
+from rl_sandbox.training.reinforce import ReinforceTrainer
+from rl_sandbox.training.trajectory import ReinforceTrajectory, TrainingDecision
 from tests.conftest import ScriptedEnv
 
 
@@ -107,3 +109,39 @@ class TestReinforceLearning:
             not torch.equal(old, new)
             for old, new in zip(before, trainer._network.parameters())
         )
+
+
+def test_trajectory_keeps_rewards_and_gradients_in_step_order() -> None:
+    trajectory = ReinforceTrajectory()
+    first = torch.tensor([-0.3], requires_grad=True)
+    second = torch.tensor([-0.8], requires_grad=True)
+    trajectory.append(TrainingDecision(action=1, log_prob=first, entropy=0.2), 3.0)
+    trajectory.append(TrainingDecision(action=0, log_prob=second, entropy=0.6), -1.0)
+
+    assert trajectory.rewards == [3.0, -1.0]
+    assert trajectory.total_reward == 2.0
+    assert trajectory.mean_entropy == pytest.approx(0.4)
+    loss = ReinforceTrainer._compute_loss(
+        trajectory.log_probs, torch.tensor([2.0, -1.0])
+    )
+    loss.backward()
+    torch.testing.assert_close(first.grad, torch.tensor([-2.0]))
+    torch.testing.assert_close(second.grad, torch.tensor([1.0]))
+
+
+def test_loss_rejects_missing_returns() -> None:
+    with pytest.raises(ValueError):
+        ReinforceTrainer._compute_loss([torch.tensor([-0.3])], torch.tensor([]))
+
+
+@pytest.mark.usefixtures("fixed_rng")
+def test_training_decision_keeps_sample_connected_to_network() -> None:
+    env = ScriptedEnv((1.0,))
+    trainer = env.trainer()
+    obs, _ = env.reset()
+    decision = trainer._policy.sample_for_training(obs)
+    assert env.action_space.contains(decision.action)
+    decision.log_prob.backward()
+    assert any(
+        p.grad is not None and p.grad.any() for p in trainer._network.parameters()
+    )
