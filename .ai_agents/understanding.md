@@ -65,7 +65,7 @@ rl_sandbox/
 ## Key Components
 
 - **`BaseTrainer` / `ReinforceTrainer`** — common training lifecycle and the first algorithm implementation. REINFORCE collects full trajectories, calculates discounted normalised returns, updates policy weights, records entropy, and runs deterministic evaluations.
-- **`BaseActionPolicy` / policies** — environment-facing action selection. `RandomActionPolicy` is a baseline; `ReinforcePolicy` shares the trainer’s network. Only training keeps gradients. Each ReinforceTrajectory pairs decisions with rewards until the episode update.
+- **`BaseActionPolicy` / policies** — environment-facing action selection. `RandomActionPolicy` is a baseline; `ReinforcePolicy` shares the trainer’s network. The policy samples from a categorical distribution (`dist`) built from action probabilities (`probs`). Only training keeps gradients. Each ReinforceTrajectory pairs decisions with rewards until the episode update.
 - **`BaseEnvApp` / `GymEnvApp`** — environment ownership and concurrency boundary, parameterised by `EnvSpec` rather than a specific task.
 - **`EpisodeRunner`** — algorithm-agnostic episode and batch execution with optional frame capture.
 - **`EnvSpec` / `SUPPORTED_ENVS`** — environment metadata for timing, reward thresholds, rolling evaluation windows, and episode caps.

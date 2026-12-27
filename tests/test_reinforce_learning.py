@@ -27,12 +27,12 @@ class TestReinforceLearning:
         self, rewards: tuple[float, ...], gamma: float, expected_returns: list[float]
     ) -> None:
         trainer = ScriptedEnv(rewards).trainer(gamma=gamma)
-        probabilities = torch.tensor([[0.75, 0.25]], requires_grad=True)
+        probs = torch.tensor([[0.75, 0.25]], requires_grad=True)
         # Choose action 0 until the last step, then choose action 1.
         draws = [torch.tensor([0])] * (len(rewards) - 1)
         draws.append(torch.tensor([1]))
         with (
-            patch.object(trainer._network, "forward", return_value=probabilities),
+            patch.object(trainer._network, "forward", return_value=probs),
             patch.object(Categorical, "sample", side_effect=draws),
         ):
             metrics = trainer._run_episode(0)

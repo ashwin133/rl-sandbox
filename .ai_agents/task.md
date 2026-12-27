@@ -131,3 +131,5 @@ Plan: `feature_plans/010_api_docs_20260504/plan.md`
 
 - [x] Reviewed PRs #9 and #10, made scripted episode state explicit, clarified test schedules and learning calculations, and added three fixture regression cases.
 - [x] All 174 tests passed from source and the installed wheel. Ruff, Pyrefly, strict docs and three seeded comparisons against 6a9ad27 passed.
+
+- [x] Restored `dist` and `probs` in the policy and learning test (2026-12-27 18:20 UTC).

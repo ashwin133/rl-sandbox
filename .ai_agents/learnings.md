@@ -13,3 +13,10 @@
 - What misunderstanding happened: I treated the action log as both a record and a clock.
 - Why it was wrong: Appending an action changed which reward the next expression selected. The return tuple also hid how the two end flags differed.
 - What to do next time: Give episode and step indices explicit names, keep transitions visible and separate the expected training and evaluation data in tests.
+
+## Policy variable names
+
+- Issue: I expanded `dist` and `probs` in the readability pass.
+- What misunderstanding happened: I assumed expanding every abbreviation improved clarity.
+- Why it was wrong: These names are familiar in PyTorch code and consistent with nearby tests.
+- What to do next time: Keep `dist` for a distribution and `probs` for action probabilities.
