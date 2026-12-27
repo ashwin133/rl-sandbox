@@ -133,3 +133,7 @@ Plan: `feature_plans/010_api_docs_20260504/plan.md`
 - [x] All 174 tests passed from source and the installed wheel. Ruff, Pyrefly, strict docs and three seeded comparisons against 6a9ad27 passed.
 
 - [x] Restored `dist` and `probs` in the policy and learning test (2026-12-27 18:20 UTC).
+
+## Release 0.3.0 preparation — DONE (2026-12-27 18:25 UTC)
+
+- [x] Updated the project and lockfile versions for PRs #9–11. Verified both archives, Ruff, Pyrefly and 174 tests from source and the installed wheel.
