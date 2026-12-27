@@ -1,6 +1,7 @@
 """Numerical and behavioural checks for a full REINFORCE update."""
 
 import math
+import statistics
 from unittest.mock import patch
 
 import pytest
@@ -15,27 +16,33 @@ from tests.conftest import ScriptedEnv
 @pytest.mark.usefixtures("fixed_rng")
 class TestReinforceLearning:
     @pytest.mark.parametrize(
-        "rewards, gamma, last_signal",
+        "rewards, gamma, expected_returns",
         [
-            ((0.0, 1.0), 0.5, 1 / math.sqrt(2)),
-            ((0.0, 0.0, 1.0), 0.5, 5 / math.sqrt(21)),
-            ((0.0, 0.0, 1.0), 0.0, 2 / math.sqrt(3)),
+            ((0.0, 1.0), 0.5, [0.5, 1.0]),
+            ((0.0, 0.0, 1.0), 0.5, [0.25, 0.5, 1.0]),
+            ((0.0, 0.0, 1.0), 0.0, [0.0, 0.0, 1.0]),
         ],
     )
     def test_normalised_policy_loss(
-        self, rewards: tuple[float, ...], gamma: float, last_signal: float
+        self, rewards: tuple[float, ...], gamma: float, expected_returns: list[float]
     ) -> None:
         trainer = ScriptedEnv(rewards).trainer(gamma=gamma)
-        probs = torch.tensor([[0.75, 0.25]], requires_grad=True)
-        draws = [torch.tensor([0])] * (len(rewards) - 1) + [torch.tensor([1])]
+        probabilities = torch.tensor([[0.75, 0.25]], requires_grad=True)
+        # Choose action 0 until the last step, then choose action 1.
+        draws = [torch.tensor([0])] * (len(rewards) - 1)
+        draws.append(torch.tensor([1]))
         with (
-            patch.object(trainer._network, "forward", return_value=probs),
+            patch.object(trainer._network, "forward", return_value=probabilities),
             patch.object(Categorical, "sample", side_effect=draws),
         ):
             metrics = trainer._run_episode(0)
-        # Standardised returns sum to zero. Only the last draw differs,
-        # so the loss reduces to its signal times log(0.75 / 0.25).
-        assert metrics.loss == pytest.approx(math.log(3) * last_signal)
+
+        mean = statistics.mean(expected_returns)
+        sample_std = statistics.stdev(expected_returns)
+        final_return = (expected_returns[-1] - mean) / sample_std
+        # Normalised returns sum to zero, so earlier steps sum to -final_return.
+        expected_loss = final_return * (math.log(0.75) - math.log(0.25))
+        assert metrics.loss == pytest.approx(expected_loss)
 
     def test_previous_gradients_are_cleared_before_the_next_update(self) -> None:
         trainer = ScriptedEnv((1.0,), (0.0,)).trainer()
@@ -64,24 +71,25 @@ class TestReinforceLearning:
         with torch.no_grad():
             probs = trainer._network(torch.zeros(1, 1))[0]
         metrics = trainer._run_episode(0)
-        assert metrics.loss == pytest.approx(
-            -2 * math.log(probs[env.actions[0][0]].item())
-        )
+        sampled_action = env.action_history[0][0]
+        action_probability = probs[sampled_action].item()
+        expected_loss = -2.0 * math.log(action_probability)
+        assert metrics.loss == pytest.approx(expected_loss)
 
     def test_one_update_after_each_complete_episode(self) -> None:
         env = ScriptedEnv((1.0, -1.0), (2.0, 1.0, 0.0))
         trainer = env.trainer()
-        updates: list[int] = []
+        steps_at_update: list[int] = []
         original_step = trainer._optimizer.step
 
         def record_step() -> None:
-            updates.append(len(env.actions[-1]))
+            steps_at_update.append(env.step_idx)
             original_step()
 
         with patch.object(trainer._optimizer, "step", side_effect=record_step):
             trainer._run_episode(0)
             trainer._run_episode(1)
-        assert updates == [2, 3]
+        assert steps_at_update == [2, 3]
 
     @pytest.mark.parametrize("reward", [1.0, -1.0])
     def test_reward_changes_probability_in_expected_direction(
@@ -95,8 +103,11 @@ class TestReinforceLearning:
         trainer._run_episode(0)
         with torch.no_grad():
             after = trainer._network(obs)[0]
-        action = env.actions[0][0]
-        assert (after[action] - before[action]).item() * reward > 0
+        action = env.action_history[0][0]
+        if reward > 0:
+            assert after[action] > before[action]
+        else:
+            assert after[action] < before[action]
 
     def test_multi_step_update_changes_weights(self) -> None:
         trainer = ScriptedEnv((0.0, 1.0)).trainer()

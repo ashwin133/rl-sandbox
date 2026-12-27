@@ -62,7 +62,8 @@ def load_checkpoint(
     path: Path, expected_algorithm: str, expected_env_id: str
 ) -> Checkpoint:
     """Check algorithm and environment identity before applying weights."""
-    checkpoint = Checkpoint.model_validate(torch.load(path, weights_only=True))
+    payload = torch.load(path, weights_only=True)
+    checkpoint = Checkpoint.model_validate(payload)
     if checkpoint.algorithm != expected_algorithm:
         raise ValueError(
             f"Checkpoint algorithm {checkpoint.algorithm!r} "
