@@ -79,6 +79,8 @@ MkDocs and mkdocstrings generate the public API site from source signatures and 
 
 ## Releases
 
+Version 0.4.0 adds configurable evaluation and EpisodeContext at reset. The default evaluation schedule and checkpoint format are unchanged.
+
 Version 0.3.0 includes the REINFORCE trainer and policy refactor from PRs #9–11. The public trainer API and checkpoint format remain compatible with 0.2.1.
 
 `.github/workflows/release.yml` runs when a `v*` tag is pushed. It validates the tagged commit, builds the wheel and source archive from `pyproject.toml`, and attaches only `dist/*.whl` and `dist/*.tar.gz` to a GitHub Release. Release tags must correspond to the project version and must be created from the merged `main` commit.

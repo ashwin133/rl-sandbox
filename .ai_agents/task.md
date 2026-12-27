@@ -142,3 +142,7 @@ Plan: `feature_plans/010_api_docs_20260504/plan.md`
 
 - [x] Added independent evaluation controls, reset context and final-batch labels. Documented the options and tested reset ordering and passthrough with CartPole.
 - [x] Ruff, Pyrefly, strict docs and 190 tests passed from source and the installed wheel. Three seeded runs matched main on actions, existing metrics and final weights.
+
+## Release 0.4.0 preparation — DONE (2026-12-27 23:23 UTC)
+
+- [x] Updated the package and lockfile after PR #12. Verified both archives, Ruff, Pyrefly and 190 tests from source and the installed wheel.
