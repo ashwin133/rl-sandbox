@@ -13,7 +13,8 @@ from tests.conftest import ScriptedEnv
 @pytest.mark.usefixtures("fixed_rng")
 class TestReinforceEvaluation:
     def test_takes_argmax_on_each_step(self) -> None:
-        env = ScriptedEnv(*([(0.0, 1.0)] * 5))
+        episodes = [(0.0, 1.0)] * 5
+        env = ScriptedEnv(*episodes)
         trainer = env.trainer()
         outputs = [torch.tensor([[0.2, 0.8]]), torch.tensor([[0.6, 0.4]])] * 5
         with (
@@ -23,12 +24,17 @@ class TestReinforceEvaluation:
             ),
         ):
             trainer._evaluate(0)
-        assert env.actions == [[1, 0]] * 5
+        assert env.action_history == [[1, 0]] * 5
 
     def test_weights_and_optimizer_stay_frozen(self) -> None:
-        trainer = ScriptedEnv(*([(1.0,)] * 6)).trainer()
+        training_episode = (1.0,)
+        evaluation_episodes = [(1.0,)] * 5
+        trainer = ScriptedEnv(training_episode, *evaluation_episodes).trainer()
         trainer._run_episode(0)
-        before = {k: v.clone() for k, v in trainer._network.state_dict().items()}
+        before = {
+            name: weight.clone()
+            for name, weight in trainer._network.state_dict().items()
+        }
         with patch.object(
             trainer._optimizer, "step", wraps=trainer._optimizer.step
         ) as step:
@@ -38,7 +44,8 @@ class TestReinforceEvaluation:
             assert torch.equal(weight, before[key])
 
     def test_eval_mode_without_gradients(self) -> None:
-        trainer = ScriptedEnv(*([(1.0,)] * 5)).trainer()
+        evaluation_episodes = [(1.0,)] * 5
+        trainer = ScriptedEnv(*evaluation_episodes).trainer()
         forward = trainer._network.forward
 
         def check_forward(obs: torch.Tensor) -> torch.Tensor:
@@ -62,7 +69,9 @@ class TestReinforceEvaluation:
         assert trainer._network.training
 
     def test_statistics_use_episode_totals_and_population_std(self) -> None:
-        env = ScriptedEnv(*[(0.5, i + 0.5) for i in range(5)], truncate=True)
+        # Episode totals are 1, 2, 3, 4 and 5.
+        episodes = [(0.5, 0.5), (0.5, 1.5), (0.5, 2.5), (0.5, 3.5), (0.5, 4.5)]
+        env = ScriptedEnv(*episodes, truncate_on_completion=True)
         result = env.trainer()._evaluate(7)
         assert result.episode == 7
         assert result.n_episodes == 5

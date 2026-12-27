@@ -126,3 +126,10 @@ Plan: `feature_plans/010_api_docs_20260504/plan.md`
 
 - [x] Paired decisions with rewards, moved action selection into the policy and shared checkpoint validation. The trainer still runs the episode, evaluation and optimiser directly.
 - [x] Verified exact agreement with 5e88ef1 on three seeded scripted runs of 52 training episodes each. All 171 tests passed from source and the installed wheel. Ruff, Pyrefly and the strict documentation build passed.
+
+## REINFORCE readability — DONE (2026-12-27 18:13 UTC)
+
+- [x] Reviewed PRs #9 and #10, made scripted episode state explicit, clarified test schedules and learning calculations, and added three fixture regression cases.
+- [x] All 174 tests passed from source and the installed wheel. Ruff, Pyrefly, strict docs and three seeded comparisons against 6a9ad27 passed.
+
+- [x] Restored `dist` and `probs` in the policy and learning test (2026-12-27 18:20 UTC).

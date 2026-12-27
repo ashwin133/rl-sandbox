@@ -125,7 +125,9 @@ class TestTrainingResults:
         self, threshold: float, solved: bool
     ) -> None:
         # The first episode exceeds the threshold. All four must still run.
-        env = ScriptedEnv((100.0,), (1.0,), (2.0,), (3.0,), *[(50.0,)] * 5)
+        training = [(100.0,), (1.0,), (2.0,), (3.0,)]
+        final_evaluation = [(50.0,)] * 5
+        env = ScriptedEnv(*training, *final_evaluation)
         result = env.trainer(count=4, window=3, threshold=threshold).train()
         assert [ep.total_reward for ep in result.episodes] == [100, 1, 2, 3]
         assert result.evaluations[0].mean_reward == 50.0
@@ -133,7 +135,16 @@ class TestTrainingResults:
         assert result.solved is solved
 
     def test_periodic_evaluation_excluded_from_training_window(self) -> None:
-        env = ScriptedEnv(*([(1.0,)] * 50 + [(99.0,)] * 5 + [(3.0,)] + [(42.0,)] * 5))
+        first_50_episodes = [(1.0,)] * 50
+        periodic_evaluation = [(99.0,)] * 5
+        last_training_episode = (3.0,)
+        final_evaluation = [(42.0,)] * 5
+        env = ScriptedEnv(
+            *first_50_episodes,
+            *periodic_evaluation,
+            last_training_episode,
+            *final_evaluation,
+        )
         result = env.trainer(count=51, window=2).train()
         assert [ev.episode for ev in result.evaluations] == [49, 50]
         assert [ev.mean_reward for ev in result.evaluations] == [99, 42]

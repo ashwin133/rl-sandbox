@@ -24,7 +24,8 @@ class ReinforcePolicy(BaseActionPolicy):
 
     def sample_for_training(self, observation: np.ndarray) -> TrainingDecision:
         """Sample an action and keep its log probability for backpropagation."""
-        dist = torch.distributions.Categorical(self._probabilities(observation))
+        probs = self._probabilities(observation)
+        dist = torch.distributions.Categorical(probs)
         action = dist.sample()
         return TrainingDecision(
             action=int(action.item()),
@@ -35,13 +36,15 @@ class ReinforcePolicy(BaseActionPolicy):
     def choose_action(self, action_space: spaces.Space, observation: np.ndarray) -> int:
         """Sample an action during simulation."""
         with torch.no_grad():
-            dist = torch.distributions.Categorical(self._probabilities(observation))
+            probs = self._probabilities(observation)
+            dist = torch.distributions.Categorical(probs)
             return int(dist.sample().item())
 
     def choose_greedy_action(self, observation: np.ndarray) -> int:
         """Select the most probable action during deterministic evaluation."""
         with torch.no_grad():
-            return int(self._probabilities(observation).argmax(dim=-1).item())
+            probs = self._probabilities(observation)
+            return int(probs.argmax(dim=-1).item())
 
     @classmethod
     def load(cls, path: Path, expected_env_id: str) -> "ReinforcePolicy":

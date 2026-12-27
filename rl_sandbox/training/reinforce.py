@@ -127,8 +127,8 @@ class ReinforceTrainer(BaseTrainer):
                 break
 
         returns = self.compute_returns(trajectory.rewards, self._config.gamma)
-        normalised = self._normalise_returns(returns)
-        loss = self._compute_loss(trajectory.log_probs, normalised)
+        normalised_returns = self._normalise_returns(returns)
+        loss = self._compute_loss(trajectory.log_probs, normalised_returns)
 
         self._optimizer.zero_grad()
         loss.backward()
@@ -173,10 +173,10 @@ class ReinforceTrainer(BaseTrainer):
         G_t = r_{t+1} + gamma * G_{t+1}, computed backwards for efficiency.
         """
         returns: list[float] = []
-        g: float = 0.0
-        for r in reversed(rewards):
-            g = r + gamma * g
-            returns.append(g)
+        discounted_return = 0.0
+        for reward in reversed(rewards):
+            discounted_return = reward + gamma * discounted_return
+            returns.append(discounted_return)
         returns.reverse()
         return returns
 
@@ -186,16 +186,20 @@ class ReinforceTrainer(BaseTrainer):
         values = torch.tensor(returns, dtype=torch.float32)
         if len(values) <= 1:
             return values
-        return (values - values.mean()) / (values.std() + 1e-8)
+        centred_returns = values - values.mean()
+        # Constant returns have zero standard deviation.
+        return centred_returns / (values.std() + 1e-8)
 
     @staticmethod
     def _compute_loss(
-        log_probs: list[torch.Tensor], returns: torch.Tensor
+        log_probs: list[torch.Tensor], normalised_returns: torch.Tensor
     ) -> torch.Tensor:
         """Weight each sampled action's log probability by its normalised return."""
         loss = torch.zeros(1)
-        for log_prob, g in zip(log_probs, returns, strict=True):
-            loss = loss - log_prob * g
+        for log_prob, normalised_return in zip(
+            log_probs, normalised_returns, strict=True
+        ):
+            loss = loss - log_prob * normalised_return
         return loss
 
     def save_model(self, path: Path) -> None:

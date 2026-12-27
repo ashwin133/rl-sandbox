@@ -65,7 +65,7 @@ rl_sandbox/
 ## Key Components
 
 - **`BaseTrainer` / `ReinforceTrainer`** — common training lifecycle and the first algorithm implementation. REINFORCE collects full trajectories, calculates discounted normalised returns, updates policy weights, records entropy, and runs deterministic evaluations.
-- **`BaseActionPolicy` / policies** — environment-facing action selection. `RandomActionPolicy` is a baseline; `ReinforcePolicy` shares the trainer’s network. Only training keeps gradients. Each ReinforceTrajectory pairs decisions with rewards until the episode update.
+- **`BaseActionPolicy` / policies** — environment-facing action selection. `RandomActionPolicy` is a baseline; `ReinforcePolicy` shares the trainer’s network. The policy samples from a categorical distribution (`dist`) built from action probabilities (`probs`). Only training keeps gradients. Each ReinforceTrajectory pairs decisions with rewards until the episode update.
 - **`BaseEnvApp` / `GymEnvApp`** — environment ownership and concurrency boundary, parameterised by `EnvSpec` rather than a specific task.
 - **`EpisodeRunner`** — algorithm-agnostic episode and batch execution with optional frame capture.
 - **`EnvSpec` / `SUPPORTED_ENVS`** — environment metadata for timing, reward thresholds, rolling evaluation windows, and episode caps.
@@ -95,7 +95,7 @@ uv run mkdocs build --strict
 
 Tests use pytest, mock matplotlib at `rl_sandbox.render`, and run async components with `asyncio.run()` plus explicit task cancellation where needed.
 
-REINFORCE regression tests use `ScriptedEnv` in `tests/conftest.py` to replay fixed rewards and record actions. The learning tests check known losses and the direction of real Adam updates. Evaluation tests check greedy decisions, frozen parameters and mode restoration. The CartPole integration test compares predictions after checkpoint loading.
+REINFORCE regression tests use `ScriptedEnv` in `tests/conftest.py` to replay fixed rewards. Each reset selects the next episode and resets the step index. The step index selects the next reward and the action history records what the policy chose. The learning tests check known losses and the direction of real Adam updates. Evaluation tests check greedy decisions, frozen parameters and mode restoration. The CartPole integration test compares predictions after checkpoint loading.
 
 Hatchling applies the root `.gitignore` during builds. Keep `/models/` anchored so checkpoints stay out of distributions and `rl_sandbox/models/` ships. CI runs `uv run poe test-wheel` to test the installed wheel outside the checkout. CI sets `WHEEL_DIST` to keep both archives in the runner's temporary directory for a separate checkpoint exclusion check.
 The outer Poe sequence cleans up the temporary test directory and propagates failures from the inner build and test sequence.

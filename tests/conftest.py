@@ -16,31 +16,46 @@ from rl_sandbox.training.reinforce import ReinforceTrainer
 class ScriptedEnv(gym.Env):
     """Play one reward sequence per reset and record the actions received."""
 
-    def __init__(self, *episodes: tuple[float, ...], truncate: bool = False) -> None:
+    def __init__(
+        self, *scripted_rewards: tuple[float, ...], truncate_on_completion: bool = False
+    ) -> None:
         self.observation_space = gym.spaces.Box(0, np.inf, shape=(1,), dtype=np.float32)
         self.action_space = gym.spaces.Discrete(2)
-        self.episodes = episodes
-        self.truncate = truncate
-        self.actions: list[list[int]] = []
+        self.scripted_rewards = scripted_rewards
+        self.truncate_on_completion = truncate_on_completion
+        self.action_history: list[list[int]] = []
+        self.episode_idx = -1  # The first reset starts episode zero.
+        self.step_idx = 0
 
     def reset(
         self, *, seed: int | None = None, options: dict[str, Any] | None = None
     ) -> tuple[np.ndarray, dict[str, Any]]:
         super().reset(seed=seed)
-        assert len(self.actions) < len(self.episodes), "Unexpected reset"
-        self.actions.append([])
+        next_episode = self.episode_idx + 1
+        assert next_episode < len(self.scripted_rewards), "Unexpected reset"
+
+        self.episode_idx = next_episode
+        self.step_idx = 0
+        self.action_history.append([])
         return np.array([0], dtype=np.float32), {}
 
     def step(self, action: int) -> tuple[np.ndarray, float, bool, bool, dict[str, Any]]:
-        assert self.action_space.contains(action)
-        rewards = self.episodes[len(self.actions) - 1]
-        actions = self.actions[-1]
-        assert len(actions) < len(rewards), "Step after episode end"
-        reward = rewards[len(actions)]
-        actions.append(action)
-        done = len(actions) == len(rewards)
-        obs = np.array([len(actions)], dtype=np.float32)
-        return obs, reward, done and not self.truncate, done and self.truncate, {}
+        """Replay the next reward. The observation counts completed steps."""
+        assert self.episode_idx >= 0, "Call reset before step"
+        assert self.action_space.contains(action), f"Invalid action: {action}"
+
+        episode_rewards = self.scripted_rewards[self.episode_idx]
+        assert self.step_idx < len(episode_rewards), "Step after episode end"
+
+        reward = episode_rewards[self.step_idx]
+        self.action_history[self.episode_idx].append(action)
+        self.step_idx += 1
+
+        episode_finished = self.step_idx == len(episode_rewards)
+        terminated = episode_finished and not self.truncate_on_completion
+        truncated = episode_finished and self.truncate_on_completion
+        observation = np.array([self.step_idx], dtype=np.float32)
+        return observation, reward, terminated, truncated, {}
 
     def trainer(
         self,

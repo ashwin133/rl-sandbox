@@ -48,4 +48,5 @@ class ReinforceTrajectory:
     def mean_entropy(self) -> float:
         if not self.steps:
             return 0.0
-        return float(np.mean([step.decision.entropy for step in self.steps]))
+        entropies = [step.decision.entropy for step in self.steps]
+        return float(np.mean(entropies))
