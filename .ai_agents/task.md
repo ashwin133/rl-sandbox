@@ -116,3 +116,8 @@ Plan: `feature_plans/010_api_docs_20260504/plan.md`
 - [x] Verified Poe removes the temporary wheel directory on success and after a deliberate pytest failure while returning status 1 (2026-12-26 20:26 UTC).
 - [x] Applied the packaging marker to each test individually for readability (2026-12-26 20:42 UTC).
 - [x] Removed packaging-specific tests, marker and command. CI runs the existing 140 tests against the wheel and checks both archives for checkpoints (2026-12-26 20:54 UTC).
+
+## REINFORCE regression tests — DONE (2026-12-27 00:17 UTC)
+
+- [x] Added 28 cases covering episode boundaries, action selection, returns, gradients, evaluation, training results and checkpoint reuse. The full suite passed 168 tests.
+- [x] Verified that tests fail for nine isolated changes to the trainer, including disabling Adam, reversing the loss sign, skipping normalisation and updating weights during evaluation. Production code is unchanged.
