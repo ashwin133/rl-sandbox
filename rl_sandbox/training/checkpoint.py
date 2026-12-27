@@ -18,6 +18,8 @@ types (Tensor, str, int, dict), so `torch.load(..., weights_only=True)`
 loads it safely. The Pydantic class lives only in-process.
 """
 
+from pathlib import Path
+
 import torch
 from pydantic import BaseModel, ConfigDict
 
@@ -49,3 +51,26 @@ class Checkpoint(BaseModel):
     obs_size: int
     action_size: int
     hidden_size: int
+
+
+def save_checkpoint(checkpoint: Checkpoint, path: Path) -> None:
+    """Save the plain tensor and metadata dictionary used by both loaders."""
+    torch.save(checkpoint.model_dump(), path)
+
+
+def load_checkpoint(
+    path: Path, expected_algorithm: str, expected_env_id: str
+) -> Checkpoint:
+    """Check algorithm and environment identity before applying weights."""
+    checkpoint = Checkpoint.model_validate(torch.load(path, weights_only=True))
+    if checkpoint.algorithm != expected_algorithm:
+        raise ValueError(
+            f"Checkpoint algorithm {checkpoint.algorithm!r} "
+            f"does not match expected algorithm {expected_algorithm!r}"
+        )
+    if checkpoint.env_id != expected_env_id:
+        raise ValueError(
+            f"Checkpoint env_id {checkpoint.env_id!r} "
+            f"does not match expected env {expected_env_id!r}"
+        )
+    return checkpoint
