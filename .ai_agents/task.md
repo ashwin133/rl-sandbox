@@ -137,3 +137,8 @@ Plan: `feature_plans/010_api_docs_20260504/plan.md`
 ## Release 0.3.0 preparation — DONE (2026-12-27 18:25 UTC)
 
 - [x] Updated the project and lockfile versions for PRs #9–11. Verified both archives, Ruff, Pyrefly and 174 tests from source and the installed wheel.
+
+## Evaluation scheduling and episode identity — DONE (2026-12-27 22:17 UTC)
+
+- [x] Added independent evaluation controls, reset context and final-batch labels. Documented the options and tested reset ordering and passthrough with CartPole.
+- [x] Ruff, Pyrefly, strict docs and 190 tests passed from source and the installed wheel. Three seeded runs matched main on actions, existing metrics and final weights.

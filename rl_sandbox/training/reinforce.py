@@ -1,7 +1,9 @@
 """REINFORCE (Monte Carlo Policy Gradient) trainer."""
 
 import logging
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import gymnasium as gym
 import numpy as np
@@ -10,6 +12,7 @@ from torch import optim
 
 from rl_sandbox.envs.registry import EnvSpec
 from rl_sandbox.models.training import (
+    EpisodeContext,
     EpisodeMetrics,
     EvalResult,
     TrainingConfig,
@@ -67,30 +70,58 @@ class ReinforceTrainer(BaseTrainer):
             self._network.parameters(), lr=config.learning_rate
         )
 
-    def train(self) -> TrainingResult:
-        """Run the REINFORCE training loop for num_episodes episodes."""
+    def train(
+        self,
+        *,
+        eval_interval: int | None = EVAL_INTERVAL_EPISODES,
+        eval_episodes: int = EVAL_EPISODE_COUNT,
+        final_eval: bool = True,
+        reset_options: Mapping[str, Any] | None = None,
+    ) -> TrainingResult:
+        """Train with optional periodic and final greedy evaluation batches.
+
+        Set eval_interval to None to skip periodic evaluation. The final
+        batch runs independently, even at an interval boundary. Each reset
+        gets a fresh options dictionary with the trainer's episode_context.
+        """
+        if self._config.num_episodes < 1:
+            raise ValueError("num_episodes must be positive")
+        if eval_interval is not None and (
+            type(eval_interval) is not int or eval_interval < 1
+        ):
+            raise ValueError("eval_interval must be a positive integer or None")
+        if type(eval_episodes) is not int or eval_episodes < 1:
+            raise ValueError("eval_episodes must be a positive integer")
+
         all_metrics: list[EpisodeMetrics] = []
         evaluations: list[EvalResult] = []
         reward_history: list[float] = []
 
         for episode_idx in range(self._config.num_episodes):
-            metrics: EpisodeMetrics = self._run_episode(episode_idx)
+            episodes_completed = episode_idx + 1
+            metrics = self._run_episode(episode_idx, reset_options=reset_options)
             all_metrics.append(metrics)
             reward_history.append(metrics.total_reward)
 
             rolling_avg: float = np.mean(
                 reward_history[-self._spec.rolling_window :]
             ).item()
-            if episode_idx % LOG_INTERVAL_EPISODES == 0:
+            if (
+                episodes_completed == 1
+                or episodes_completed % LOG_INTERVAL_EPISODES == 0
+            ):
                 logger.info(
-                    f"Episode {episode_idx}: reward={metrics.total_reward:.1f}, "
+                    f"Episode {episodes_completed}: reward={metrics.total_reward:.1f}, "
                     f"avg={rolling_avg:.1f}, loss={metrics.loss:.4f}, "
                     f"entropy={metrics.entropy:.3f}"
                 )
 
-            episodes_completed: int = episode_idx + 1
-            if episodes_completed % EVAL_INTERVAL_EPISODES == 0:
-                eval_result: EvalResult = self._evaluate(episode_idx)
+            if eval_interval is not None and episodes_completed % eval_interval == 0:
+                eval_result = self._evaluate(
+                    episode_idx,
+                    eval_episodes=eval_episodes,
+                    reset_options=reset_options,
+                )
                 evaluations.append(eval_result)
                 logger.info(
                     f"Eval @ ep {episodes_completed}: "
@@ -98,12 +129,18 @@ class ReinforceTrainer(BaseTrainer):
                     f"(over {eval_result.n_episodes} deterministic episodes)"
                 )
 
-        final_eval: EvalResult = self._evaluate(self._config.num_episodes - 1)
-        evaluations.append(final_eval)
-        logger.info(
-            f"Final eval: {final_eval.mean_reward:.1f} ± {final_eval.std_reward:.1f} "
-            f"(over {final_eval.n_episodes} deterministic episodes)"
-        )
+        if final_eval:
+            final_result = self._evaluate(
+                self._config.num_episodes - 1,
+                eval_episodes=eval_episodes,
+                is_final=True,
+                reset_options=reset_options,
+            )
+            evaluations.append(final_result)
+            logger.info(
+                f"Final eval: {final_result.mean_reward:.1f} ± {final_result.std_reward:.1f} "
+                f"(over {final_result.n_episodes} deterministic episodes)"
+            )
 
         final_avg: float = np.mean(reward_history[-self._spec.rolling_window :]).item()
         return TrainingResult(
@@ -115,10 +152,15 @@ class ReinforceTrainer(BaseTrainer):
             evaluations=evaluations,
         )
 
-    def _run_episode(self, episode_idx: int) -> EpisodeMetrics:
+    def _run_episode(
+        self, episode_idx: int, *, reset_options: Mapping[str, Any] | None = None
+    ) -> EpisodeMetrics:
         """Run one episode, collect log_probs and rewards, then update."""
         trajectory = ReinforceTrajectory()
-        obs, _info = self._env.reset()
+        context = EpisodeContext(mode="training", episode_idx=episode_idx)
+        options = dict(reset_options or {})
+        options["episode_context"] = context
+        obs, _info = self._env.reset(options=options)
         while True:
             decision = self._policy.sample_for_training(obs)
             obs, reward, terminated, truncated, _info = self._env.step(decision.action)
@@ -142,13 +184,28 @@ class ReinforceTrainer(BaseTrainer):
             entropy=trajectory.mean_entropy,
         )
 
-    def _evaluate(self, episode_idx: int) -> EvalResult:
+    def _evaluate(
+        self,
+        episode_idx: int,
+        *,
+        eval_episodes: int = EVAL_EPISODE_COUNT,
+        is_final: bool = False,
+        reset_options: Mapping[str, Any] | None = None,
+    ) -> EvalResult:
         """Run deterministic (argmax) eval episodes with frozen weights."""
         self._network.eval()
         rewards: list[float] = []
         try:
-            for _ in range(EVAL_EPISODE_COUNT):
-                obs, _info = self._env.reset()
+            for evaluation_idx in range(eval_episodes):
+                context = EpisodeContext(
+                    mode="evaluation",
+                    episode_idx=episode_idx,
+                    evaluation_idx=evaluation_idx,
+                    is_final=is_final,
+                )
+                options = dict(reset_options or {})
+                options["episode_context"] = context
+                obs, _info = self._env.reset(options=options)
                 done: bool = False
                 total_reward: float = 0.0
                 while not done:
@@ -163,7 +220,8 @@ class ReinforceTrainer(BaseTrainer):
             episode=episode_idx,
             mean_reward=float(np.mean(rewards)),
             std_reward=float(np.std(rewards)),
-            n_episodes=EVAL_EPISODE_COUNT,
+            n_episodes=eval_episodes,
+            is_final=is_final,
         )
 
     @staticmethod

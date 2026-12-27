@@ -1,8 +1,26 @@
-"""Pydantic models for RL training configuration and results."""
+"""Training configuration, episode identity and results."""
+
+from dataclasses import dataclass
+from typing import Literal
 
 from pydantic import BaseModel
 
 from rl_sandbox.envs.registry import EnvSpec
+
+
+@dataclass(frozen=True)
+class EpisodeContext:
+    """Identity supplied as Gymnasium reset option `episode_context`.
+
+    Indices start at zero. Evaluation games refer to the training episode
+    just completed and count from zero within each batch. The final batch
+    is distinct even when periodic evaluation ran at the same index.
+    """
+
+    mode: Literal["training", "evaluation"]
+    episode_idx: int
+    evaluation_idx: int | None = None
+    is_final: bool = False
 
 
 class TrainingConfig(BaseModel):
@@ -31,6 +49,7 @@ class EvalResult(BaseModel):
     mean_reward: float
     std_reward: float
     n_episodes: int
+    is_final: bool = False
 
 
 class TrainingResult(BaseModel):
