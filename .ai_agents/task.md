@@ -154,3 +154,7 @@ Plan: `feature_plans/010_api_docs_20260504/plan.md`
 ## Release 0.5.0 preparation — DONE (2026-12-28 14:23 UTC)
 
 - [x] Updated the version and lockfile after PR #13. Verified both archives, Ruff, Pyrefly and 195 tests from source and the installed wheel.
+
+## Batched REINFORCE returns (2026-12-28 17:35 UTC)
+
+- [x] Pool discounted returns across complete episodes, test update timing and preserve single-episode defaults.

@@ -35,7 +35,7 @@ class TestReinforceLearning:
             patch.object(trainer._network, "forward", return_value=probs),
             patch.object(Categorical, "sample", side_effect=draws),
         ):
-            metrics = trainer._run_episode(0)
+            metrics = trainer.train(final_eval=False).episodes[0]
 
         mean = statistics.mean(expected_returns)
         sample_std = statistics.stdev(expected_returns)
@@ -45,9 +45,8 @@ class TestReinforceLearning:
         assert metrics.loss == pytest.approx(expected_loss)
 
     def test_previous_gradients_are_cleared_before_the_next_update(self) -> None:
-        trainer = ScriptedEnv((1.0,), (0.0,)).trainer()
-        trainer._run_episode(0)
-        trainer._run_episode(1)
+        trainer = ScriptedEnv((1.0,), (0.0,)).trainer(count=2)
+        trainer.train(final_eval=False)
         # Adam can move weights through momentum even with zero new gradients.
         for param in trainer._network.parameters():
             assert param.grad is not None
@@ -59,7 +58,7 @@ class TestReinforceLearning:
     ) -> None:
         # With gamma 0.5, rewards [1, 2] give constant nonzero returns [2, 2].
         trainer = ScriptedEnv(rewards).trainer(gamma=0.5)
-        metrics = trainer._run_episode(0)
+        metrics = trainer.train(final_eval=False).episodes[0]
         assert metrics.loss == 0.0
         for param in trainer._network.parameters():
             assert param.grad is not None
@@ -70,7 +69,7 @@ class TestReinforceLearning:
         trainer = env.trainer()
         with torch.no_grad():
             probs = trainer._network(torch.zeros(1, 1))[0]
-        metrics = trainer._run_episode(0)
+        metrics = trainer.train(final_eval=False).episodes[0]
         sampled_action = env.action_history[0][0]
         action_probability = probs[sampled_action].item()
         expected_loss = -2.0 * math.log(action_probability)
@@ -78,7 +77,7 @@ class TestReinforceLearning:
 
     def test_one_update_after_each_complete_episode(self) -> None:
         env = ScriptedEnv((1.0, -1.0), (2.0, 1.0, 0.0))
-        trainer = env.trainer()
+        trainer = env.trainer(count=2)
         steps_at_update: list[int] = []
         original_step = trainer._optimizer.step
 
@@ -87,8 +86,7 @@ class TestReinforceLearning:
             original_step()
 
         with patch.object(trainer._optimizer, "step", side_effect=record_step):
-            trainer._run_episode(0)
-            trainer._run_episode(1)
+            trainer.train(final_eval=False)
         assert steps_at_update == [2, 3]
 
     @pytest.mark.parametrize("reward", [1.0, -1.0])
@@ -100,7 +98,7 @@ class TestReinforceLearning:
         obs = torch.zeros(1, 1)
         with torch.no_grad():
             before = trainer._network(obs)[0]
-        trainer._run_episode(0)
+        trainer.train(final_eval=False)
         with torch.no_grad():
             after = trainer._network(obs)[0]
         action = env.action_history[0][0]
@@ -115,7 +113,7 @@ class TestReinforceLearning:
         with patch.object(
             Categorical, "sample", side_effect=[torch.tensor([0]), torch.tensor([1])]
         ):
-            trainer._run_episode(0)
+            trainer.train(final_eval=False)
         assert any(
             not torch.equal(old, new)
             for old, new in zip(before, trainer._network.parameters())

@@ -63,6 +63,7 @@ class ScriptedEnv(gym.Env):
         self,
         *,
         count: int = 1,
+        episodes_per_batch: int = 1,
         window: int = 100,
         threshold: float = 10,
         gamma: float = 0.5,
@@ -73,7 +74,12 @@ class ScriptedEnv(gym.Env):
             rolling_window=window,
             solved_reward_threshold=threshold,
         )
-        config = TrainingConfig(num_episodes=count, hidden_size=4, gamma=gamma)
+        config = TrainingConfig(
+            num_episodes=count,
+            episodes_per_batch=episodes_per_batch,
+            hidden_size=4,
+            gamma=gamma,
+        )
         return ReinforceTrainer(self, config, spec)
 
 

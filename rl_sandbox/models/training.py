@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from rl_sandbox.envs.registry import EnvSpec
 
@@ -45,6 +45,7 @@ class TrainingConfig(BaseModel):
     """Algorithm hyperparameters for a training run (env-agnostic)."""
 
     num_episodes: int = 1000
+    episodes_per_batch: int = Field(default=1, strict=True, ge=1)
     gamma: float = 0.99
     learning_rate: float = 1e-3
     hidden_size: int = 128

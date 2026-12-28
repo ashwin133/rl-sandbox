@@ -33,6 +33,12 @@ def register_args(parser: argparse.ArgumentParser) -> None:
         help=f"Number of training episodes (default: {DEFAULT_NUM_EPISODES})",
     )
     parser.add_argument(
+        "--episodes-per-batch",
+        type=int,
+        default=1,
+        help="Complete training episodes per policy update (default: 1)",
+    )
+    parser.add_argument(
         "--lr",
         type=float,
         default=DEFAULT_LEARNING_RATE,
@@ -60,10 +66,13 @@ def register_args(parser: argparse.ArgumentParser) -> None:
 
 
 def run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    if args.episodes_per_batch < 1:
+        parser.error("--episodes-per-batch must be positive")
     spec: EnvSpec = SUPPORTED_ENVS[args.env]
     env: gym.Env = gym.make(spec.env_id)
     train_config: TrainingConfig = TrainingConfig(
         num_episodes=args.episodes,
+        episodes_per_batch=args.episodes_per_batch,
         learning_rate=args.lr,
         hidden_size=args.hidden_size,
     )

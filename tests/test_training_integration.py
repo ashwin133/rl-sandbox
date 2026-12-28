@@ -23,7 +23,7 @@ class TestReinforceIntegration:
         self, tmp_path: Path
     ) -> None:
         original = ScriptedEnv((1.0,)).trainer()
-        original._run_episode(0)
+        original.train(final_eval=False)
         path = tmp_path / "warm.pt"
         original.save_model(path)
         restored = ScriptedEnv((-1.0,)).trainer()
@@ -32,7 +32,7 @@ class TestReinforceIntegration:
         with torch.no_grad():
             expected = original._network(observations)
             torch.testing.assert_close(restored._network(observations), expected)
-        restored._run_episode(1)
+        restored.train(final_eval=False)
         with torch.no_grad():
             assert not torch.equal(restored._network(observations), expected)
 

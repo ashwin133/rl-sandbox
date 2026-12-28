@@ -40,12 +40,9 @@ EVAL_EPISODE_COUNT = 5
 class ReinforceTrainer(BaseTrainer):
     """Trains a policy network using the REINFORCE algorithm.
 
-    At each episode:
-    1. Run the policy, collecting (log_prob, reward, entropy) at each step
-    2. Compute discounted returns G_t for each step
-    3. Normalise returns for variance reduction
-    4. Loss = -sum(log_prob * normalised_return)
-    5. Backprop and update
+    Collect complete episodes under one policy. Discount within each
+    episode, normalise across all steps in the batch and update once
+    using the mean of the episode losses.
 
     Periodically runs deterministic (argmax) evaluation passes to give a
     cleaner learning signal than the noisy training rewards.
@@ -86,6 +83,9 @@ class ReinforceTrainer(BaseTrainer):
         batch runs independently, even at an interval boundary. Each reset
         gets a fresh options dictionary with the trainer's episode_context.
 
+        Periodic evaluation inside a batch uses the last updated policy.
+        The final partial batch is trained before final evaluation.
+
         When supplied, on_decision runs synchronously before each training
         and evaluation step. Exceptions propagate before the action is applied.
         Omit it to skip copying observations and probabilities.
@@ -102,27 +102,31 @@ class ReinforceTrainer(BaseTrainer):
         all_metrics: list[EpisodeMetrics] = []
         evaluations: list[EvalResult] = []
         reward_history: list[float] = []
+        batch: list[ReinforceTrajectory] = []
 
         for episode_idx in range(self._config.num_episodes):
             episodes_completed = episode_idx + 1
-            metrics = self._run_episode(
+            trajectory = self._run_episode(
                 episode_idx, reset_options=reset_options, on_decision=on_decision
             )
-            all_metrics.append(metrics)
-            reward_history.append(metrics.total_reward)
-
-            rolling_avg: float = np.mean(
-                reward_history[-self._spec.rolling_window :]
-            ).item()
+            batch.append(trajectory)
             if (
-                episodes_completed == 1
-                or episodes_completed % LOG_INTERVAL_EPISODES == 0
+                len(batch) == self._config.episodes_per_batch
+                or episodes_completed == self._config.num_episodes
             ):
-                logger.info(
-                    f"Episode {episodes_completed}: reward={metrics.total_reward:.1f}, "
-                    f"avg={rolling_avg:.1f}, loss={metrics.loss:.4f}, "
-                    f"entropy={metrics.entropy:.3f}"
-                )
+                losses = self._update_batch(batch)
+                for episode, loss in zip(batch, losses, strict=True):
+                    metrics = EpisodeMetrics(
+                        episode=len(all_metrics),
+                        total_reward=episode.total_reward,
+                        steps=len(episode.steps),
+                        loss=loss,
+                        entropy=episode.mean_entropy,
+                    )
+                    all_metrics.append(metrics)
+                    reward_history.append(metrics.total_reward)
+                    self._log_episode(metrics, reward_history)
+                batch.clear()
 
             if eval_interval is not None and episodes_completed % eval_interval == 0:
                 eval_result = self._evaluate(
@@ -162,14 +166,30 @@ class ReinforceTrainer(BaseTrainer):
             evaluations=evaluations,
         )
 
+    def _log_episode(
+        self, metrics: EpisodeMetrics, reward_history: list[float]
+    ) -> None:
+        episodes_completed = metrics.episode + 1
+        if episodes_completed != 1 and episodes_completed % LOG_INTERVAL_EPISODES:
+            return
+        rolling_avg = np.mean(reward_history[-self._spec.rolling_window :])
+        logger.info(
+            "Episode %d: reward=%.1f, avg=%.1f, loss=%.4f, entropy=%.3f",
+            episodes_completed,
+            metrics.total_reward,
+            rolling_avg,
+            metrics.loss,
+            metrics.entropy,
+        )
+
     def _run_episode(
         self,
         episode_idx: int,
         *,
         reset_options: Mapping[str, Any] | None = None,
         on_decision: DecisionCallback | None = None,
-    ) -> EpisodeMetrics:
-        """Run one episode, collect log_probs and rewards, then update."""
+    ) -> ReinforceTrajectory:
+        """Collect one complete episode without changing the policy."""
         trajectory = ReinforceTrajectory()
         context = EpisodeContext(mode="training", episode_idx=episode_idx)
         options = dict(reset_options or {})
@@ -182,21 +202,26 @@ class ReinforceTrainer(BaseTrainer):
             if terminated or truncated:
                 break
 
-        returns = self.compute_returns(trajectory.rewards, self._config.gamma)
-        normalised_returns = self._normalise_returns(returns)
-        loss = self._compute_loss(trajectory.log_probs, normalised_returns)
+        return trajectory
+
+    def _update_batch(self, batch: list[ReinforceTrajectory]) -> list[float]:
+        """Update once and return each episode's loss for the training metrics."""
+        returns: list[float] = []
+        for episode in batch:
+            returns.extend(self.compute_returns(episode.rewards, self._config.gamma))
+
+        lengths = [len(episode.steps) for episode in batch]
+        weights = self._normalise_returns(returns).split(lengths)
+        losses = [
+            self._compute_loss(episode.log_probs, episode_weights)
+            for episode, episode_weights in zip(batch, weights, strict=True)
+        ]
 
         self._optimizer.zero_grad()
-        loss.backward()
+        batch_loss = torch.stack(losses).mean()
+        batch_loss.backward()
         self._optimizer.step()
-
-        return EpisodeMetrics(
-            episode=episode_idx,
-            total_reward=trajectory.total_reward,
-            steps=len(trajectory.steps),
-            loss=loss.item(),
-            entropy=trajectory.mean_entropy,
-        )
+        return [loss.item() for loss in losses]
 
     def _evaluate(
         self,
