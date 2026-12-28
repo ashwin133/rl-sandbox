@@ -113,3 +113,7 @@ ReinforceTrainer.train owns periodic and final evaluation scheduling. Each Gymna
 ## Decision observation
 
 ReinforceTrainer.train forwards its optional on_decision callback to sampled and greedy policy selection for one run. ReinforcePolicy copies the input and detached probabilities into a PolicyDecision only when requested. The callback runs before the environment step. Learning still uses TrainingDecision and the existing trajectory.
+
+## REINFORCE batches
+
+TrainingConfig.episodes_per_batch defaults to one. ReinforceTrainer.train collects complete trajectories, computes reward-to-go separately per episode and standardises all decision returns together. Each batch gets one Adam step on the mean of the episode losses. A partial batch is flushed at the end. Evaluation observes the latest committed weights without adding transitions or forcing an update.

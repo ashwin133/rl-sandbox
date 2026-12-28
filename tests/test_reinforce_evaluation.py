@@ -30,7 +30,7 @@ class TestReinforceEvaluation:
         training_episode = (1.0,)
         evaluation_episodes = [(1.0,)] * 5
         trainer = ScriptedEnv(training_episode, *evaluation_episodes).trainer()
-        trainer._run_episode(0)
+        trainer.train(final_eval=False)
         before = {
             name: weight.clone()
             for name, weight in trainer._network.state_dict().items()

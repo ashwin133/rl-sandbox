@@ -33,6 +33,9 @@ python -m rl_sandbox train --env CartPole-v1
 # Acrobot — harder; vanilla REINFORCE is high-variance, give it more episodes
 python -m rl_sandbox train --env Acrobot-v1 --episodes 3000
 
+# Collect ten complete episodes per update (50 updates)
+python -m rl_sandbox train --env CartPole-v1 --episodes 500 --episodes-per-batch 10
+
 # Tune hyperparameters
 python -m rl_sandbox train --env CartPole-v1 --episodes 2000 --lr 5e-4 --hidden-size 256
 
@@ -42,6 +45,8 @@ python -m rl_sandbox train --env CartPole-v1 --output-dir ./models/experiments/r
 # Warm-start from an existing checkpoint (algorithm + env_id + hidden-size must match)
 python -m rl_sandbox train --env CartPole-v1 --episodes 500 --init-model ./models/cartpole-v1_best.pt
 ```
+
+By default the trainer updates after each episode. Set `--episodes-per-batch` to pool returns across episodes before each update. The [training guide](docs/api/training.md) explains discounting, partial batches and evaluation.
 
 Full options: `python -m rl_sandbox train --help`.
 
@@ -83,6 +88,8 @@ python -m rl_sandbox run-sim --env CartPole-v1 \
     --episodes 50 \
     --replay-freq 5
 ```
+
+By default the trainer updates after each episode. Set `--episodes-per-batch` to pool returns across episodes before each update. The [training guide](docs/api/training.md) explains discounting, partial batches and evaluation.
 
 Full options: `python -m rl_sandbox run-sim --help`.
 

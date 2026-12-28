@@ -15,11 +15,11 @@ class TestTrainingEpisode:
     @pytest.mark.parametrize("truncate", [False, True], ids=["terminated", "truncated"])
     def test_episode_boundaries_and_metrics(self, truncate: bool) -> None:
         env = ScriptedEnv((1.0, -2.0, 4.0), truncate_on_completion=truncate)
-        metrics = env.trainer()._run_episode(7)
+        metrics = env.trainer().train(final_eval=False).episodes[0]
         assert len(env.action_history) == 1
         assert len(env.action_history[0]) == 3
         assert metrics.steps == 3
-        assert metrics.episode == 7
+        assert metrics.episode == 0
         assert metrics.total_reward == 3.0
 
     def test_uses_each_observation(self) -> None:
@@ -46,7 +46,7 @@ class TestTrainingEpisode:
             torch.tensor([[0.75, 0.25]], requires_grad=True),
         ]
         with patch.object(trainer._network, "forward", side_effect=outputs):
-            metrics = trainer._run_episode(0)
+            metrics = trainer.train(final_eval=False).episodes[0]
         uniform_entropy = math.log(2)
         biased_entropy = -0.75 * math.log(0.75) - 0.25 * math.log(0.25)
         assert metrics.entropy == pytest.approx((uniform_entropy + biased_entropy) / 2)

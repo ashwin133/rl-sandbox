@@ -8,6 +8,24 @@ Training APIs provide the extension boundary for implementing and evaluating rei
 
 ## REINFORCE
 
+### Training batches
+
+```python
+config = TrainingConfig(num_episodes=500, episodes_per_batch=10)
+trainer = ReinforceTrainer(env, config, spec)
+result = trainer.train()
+```
+
+This run makes 50 policy updates. The default is one episode per update. A batch holds all sampled log probabilities and their computation graphs until the update, so larger batches use more memory.
+
+1. Collect complete episodes with the same policy. Restart discounting at each episode boundary.
+2. Compute the mean and sample standard deviation across all decision returns in the batch. Each decision has equal weight. A single return keeps its raw value.
+3. Sum the weighted negative log probabilities within each episode. Each episode reports its own loss. Backpropagate the mean of those losses once, including for a smaller final batch.
+
+For example, returns `[1, 2]` and `[3]` have a shared mean of 2 and sample standard deviation of 1. The resulting weights are `[-1, 0]` and `[1]`.
+
+Evaluation never contributes returns or triggers an update. Mid-batch evaluation sees the previous policy. At a batch boundary the update runs first, including before final evaluation.
+
 ### Evaluation schedule
 
 ```python
