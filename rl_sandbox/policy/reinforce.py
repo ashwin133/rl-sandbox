@@ -6,6 +6,7 @@ import numpy as np
 import torch
 from gymnasium import spaces
 
+from rl_sandbox.models.training import DecisionCallback, PolicyDecision
 from rl_sandbox.policy.base import BaseActionPolicy
 from rl_sandbox.training.checkpoint import ALGORITHM_REINFORCE, load_checkpoint
 from rl_sandbox.training.networks import PolicyNetwork
@@ -22,16 +23,31 @@ class ReinforcePolicy(BaseActionPolicy):
         obs = torch.tensor(observation, dtype=torch.float32).unsqueeze(0)
         return self._network(obs)
 
-    def sample_for_training(self, observation: np.ndarray) -> TrainingDecision:
+    @staticmethod
+    def _snapshot(
+        observation: np.ndarray, probs: torch.Tensor, action: int
+    ) -> PolicyDecision:
+        return PolicyDecision(
+            observation=observation.copy(),
+            probs=probs[0].detach().cpu().numpy().copy(),
+            action=action,
+        )
+
+    def sample_for_training(
+        self, observation: np.ndarray, *, on_decision: DecisionCallback | None = None
+    ) -> TrainingDecision:
         """Sample an action and keep its log probability for backpropagation."""
         probs = self._probabilities(observation)
         dist = torch.distributions.Categorical(probs)
         action = dist.sample()
-        return TrainingDecision(
+        decision = TrainingDecision(
             action=int(action.item()),
             log_prob=dist.log_prob(action),
             entropy=dist.entropy().item(),
         )
+        if on_decision is not None:
+            on_decision(self._snapshot(observation, probs, decision.action))
+        return decision
 
     def choose_action(self, action_space: spaces.Space, observation: np.ndarray) -> int:
         """Sample an action during simulation."""
@@ -40,11 +56,16 @@ class ReinforcePolicy(BaseActionPolicy):
             dist = torch.distributions.Categorical(probs)
             return int(dist.sample().item())
 
-    def choose_greedy_action(self, observation: np.ndarray) -> int:
+    def choose_greedy_action(
+        self, observation: np.ndarray, *, on_decision: DecisionCallback | None = None
+    ) -> int:
         """Select the most probable action during deterministic evaluation."""
         with torch.no_grad():
             probs = self._probabilities(observation)
-            return int(probs.argmax(dim=-1).item())
+            action = int(probs.argmax(dim=-1).item())
+        if on_decision is not None:
+            on_decision(self._snapshot(observation, probs, action))
+        return action
 
     @classmethod
     def load(cls, path: Path, expected_env_id: str) -> "ReinforcePolicy":

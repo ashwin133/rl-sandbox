@@ -129,6 +129,8 @@ python -m rl_sandbox run-sim --env Acrobot-v1 --policy reinforce \
 
 Use `trainer.train(eval_interval=50, eval_episodes=5, final_eval=True)` to control evaluation. Each Gymnasium reset includes an immutable `EpisodeContext` so wrappers can identify training and evaluation games. See [evaluation scheduling and reset options](docs/api/training.md#evaluation-schedule).
 
+Use [`trainer.train(on_decision=callback)`](docs/api/training.md#decision-callback) to inspect the observation, action probabilities and selected action before each training and evaluation step.
+
 Algorithm implementations live under `rl_sandbox/training/`; policies used by simulation live under `rl_sandbox/policy/`. The existing REINFORCE modules provide one complete implementation of those extension points, including metrics, deterministic evaluation, checkpoint persistence, and trained-policy loading.
 
 ### Adding a new env

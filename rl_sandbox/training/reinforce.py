@@ -12,6 +12,7 @@ from torch import optim
 
 from rl_sandbox.envs.registry import EnvSpec
 from rl_sandbox.models.training import (
+    DecisionCallback,
     EpisodeContext,
     EpisodeMetrics,
     EvalResult,
@@ -77,12 +78,17 @@ class ReinforceTrainer(BaseTrainer):
         eval_episodes: int = EVAL_EPISODE_COUNT,
         final_eval: bool = True,
         reset_options: Mapping[str, Any] | None = None,
+        on_decision: DecisionCallback | None = None,
     ) -> TrainingResult:
         """Train with optional periodic and final greedy evaluation batches.
 
         Set eval_interval to None to skip periodic evaluation. The final
         batch runs independently, even at an interval boundary. Each reset
         gets a fresh options dictionary with the trainer's episode_context.
+
+        When supplied, on_decision runs synchronously before each training
+        and evaluation step. Exceptions propagate before the action is applied.
+        Omit it to skip copying observations and probabilities.
         """
         if self._config.num_episodes < 1:
             raise ValueError("num_episodes must be positive")
@@ -99,7 +105,9 @@ class ReinforceTrainer(BaseTrainer):
 
         for episode_idx in range(self._config.num_episodes):
             episodes_completed = episode_idx + 1
-            metrics = self._run_episode(episode_idx, reset_options=reset_options)
+            metrics = self._run_episode(
+                episode_idx, reset_options=reset_options, on_decision=on_decision
+            )
             all_metrics.append(metrics)
             reward_history.append(metrics.total_reward)
 
@@ -121,6 +129,7 @@ class ReinforceTrainer(BaseTrainer):
                     episode_idx,
                     eval_episodes=eval_episodes,
                     reset_options=reset_options,
+                    on_decision=on_decision,
                 )
                 evaluations.append(eval_result)
                 logger.info(
@@ -135,6 +144,7 @@ class ReinforceTrainer(BaseTrainer):
                 eval_episodes=eval_episodes,
                 is_final=True,
                 reset_options=reset_options,
+                on_decision=on_decision,
             )
             evaluations.append(final_result)
             logger.info(
@@ -153,7 +163,11 @@ class ReinforceTrainer(BaseTrainer):
         )
 
     def _run_episode(
-        self, episode_idx: int, *, reset_options: Mapping[str, Any] | None = None
+        self,
+        episode_idx: int,
+        *,
+        reset_options: Mapping[str, Any] | None = None,
+        on_decision: DecisionCallback | None = None,
     ) -> EpisodeMetrics:
         """Run one episode, collect log_probs and rewards, then update."""
         trajectory = ReinforceTrajectory()
@@ -162,7 +176,7 @@ class ReinforceTrainer(BaseTrainer):
         options["episode_context"] = context
         obs, _info = self._env.reset(options=options)
         while True:
-            decision = self._policy.sample_for_training(obs)
+            decision = self._policy.sample_for_training(obs, on_decision=on_decision)
             obs, reward, terminated, truncated, _info = self._env.step(decision.action)
             trajectory.append(decision, float(reward))
             if terminated or truncated:
@@ -191,6 +205,7 @@ class ReinforceTrainer(BaseTrainer):
         eval_episodes: int = EVAL_EPISODE_COUNT,
         is_final: bool = False,
         reset_options: Mapping[str, Any] | None = None,
+        on_decision: DecisionCallback | None = None,
     ) -> EvalResult:
         """Run deterministic (argmax) eval episodes with frozen weights."""
         self._network.eval()
@@ -209,7 +224,9 @@ class ReinforceTrainer(BaseTrainer):
                 done: bool = False
                 total_reward: float = 0.0
                 while not done:
-                    action = self._policy.choose_greedy_action(obs)
+                    action = self._policy.choose_greedy_action(
+                        obs, on_decision=on_decision
+                    )
                     obs, reward, terminated, truncated, _info = self._env.step(action)
                     done = terminated or truncated
                     total_reward += float(reward)

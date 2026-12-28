@@ -107,3 +107,7 @@ The outer Poe sequence cleans up the temporary test directory and propagates fai
 ## Episode identity during training
 
 ReinforceTrainer.train owns periodic and final evaluation scheduling. Each Gymnasium reset includes a frozen EpisodeContext in options["episode_context"]. Training indices are zero-based. Evaluation games reuse the preceding training index and count from zero within each batch. EvalResult.is_final distinguishes the final batch when the last training episode also triggers periodic evaluation. Recorders can select episodes from these labels without counting resets.
+
+## Decision observation
+
+ReinforceTrainer.train forwards its optional on_decision callback to sampled and greedy policy selection for one run. ReinforcePolicy copies the input and detached probabilities into a PolicyDecision only when requested. The callback runs before the environment step. Learning still uses TrainingDecision and the existing trajectory.
