@@ -1,6 +1,6 @@
 [project]
 name = "rl-sandbox"
-version = "0.4.0"
+version = "0.5.0"
 description = "A toolbox for training, evaluating, and comparing reinforcement learning algorithms"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"

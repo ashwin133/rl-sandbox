@@ -201,8 +201,8 @@ Releases are built from version tags by `.github/workflows/release.yml`. Keep th
 ```bash
 git checkout main
 git pull --ff-only
-git tag -a v0.4.0 -m "Release v0.4.0"
-git push origin v0.4.0
+git tag -a v0.5.0 -m "Release v0.5.0"
+git push origin v0.5.0
 ```
 
 Pushing the tag runs the validation pipeline, builds the wheel and source archive, and attaches both files to a GitHub Release for that tag. Published tags should not be moved or reused; increment the project version for each subsequent release.

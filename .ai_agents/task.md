@@ -150,3 +150,7 @@ Plan: `feature_plans/010_api_docs_20260504/plan.md`
 ## REINFORCE decision callback — DONE (2026-12-28 14:15 UTC)
 
 - [x] Added optional on_decision for training, periodic and final evaluation. Ruff, Pyrefly, strict docs and 195 tests passed from source and the installed wheel. A local Arena Fighter smoke test matched 32 recorded actions.
+
+## Release 0.5.0 preparation — DONE (2026-12-28 14:23 UTC)
+
+- [x] Updated the version and lockfile after PR #13. Verified both archives, Ruff, Pyrefly and 195 tests from source and the installed wheel.
