@@ -146,3 +146,7 @@ Plan: `feature_plans/010_api_docs_20260504/plan.md`
 ## Release 0.4.0 preparation — DONE (2026-12-27 23:23 UTC)
 
 - [x] Updated the package and lockfile after PR #12. Verified both archives, Ruff, Pyrefly and 190 tests from source and the installed wheel.
+
+## REINFORCE decision callback — DONE (2026-12-28 14:15 UTC)
+
+- [x] Added optional on_decision for training, periodic and final evaluation. Ruff, Pyrefly, strict docs and 195 tests passed from source and the installed wheel. A local Arena Fighter smoke test matched 32 recorded actions.

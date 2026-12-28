@@ -30,6 +30,29 @@ Gymnasium wrappers can read `options["episode_context"]` in `reset()` before for
 
 Match each evaluation batch to its `EvalResult` using `episode` and `is_final`. The trainer passes a fresh shallow copy of `train(reset_options=...)` to each reset and replaces only the reserved `episode_context` entry. Environments should accept Gymnasium's `options` keyword and ignore metadata they do not use.
 
+### Decision callback
+
+Pass a callable to inspect the action selected for each observation during one call to `train()`.
+
+```python
+from rl_sandbox.models.training import PolicyDecision
+
+
+def inspect_decision(decision: PolicyDecision) -> None:
+    probability = decision.probs[decision.action]
+    print(f"Action {decision.action} had probability {probability:.1%}")
+
+
+result = trainer.train(on_decision=inspect_decision)
+```
+
+The callback runs synchronously after action selection and before `env.step()`. It receives the original policy distribution for sampled training actions and greedy periodic and final evaluations. A greedy action can have a probability below 100%. Use the reset context above to identify the episode in a wrapper.
+
+- `observation` keeps the input shape. `probs` is a one-dimensional NumPy array indexed by action ID. Both are independent copies that you can retain or modify.
+- `action` is the integer sent to the environment. The reward and next observation become available after the step.
+- Exceptions stop the run before that action reaches the environment. Keep callbacks short and avoid changing global random state.
+- Omit `on_decision` to avoid snapshot construction and copies. When enabled, each decision uses the same forward pass as the policy.
+
 ::: rl_sandbox.training.reinforce
 
 ## Episode data

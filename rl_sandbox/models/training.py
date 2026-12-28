@@ -1,8 +1,10 @@
 """Training configuration, episode identity and results."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
+import numpy as np
 from pydantic import BaseModel
 
 from rl_sandbox.envs.registry import EnvSpec
@@ -21,6 +23,22 @@ class EpisodeContext:
     episode_idx: int
     evaluation_idx: int | None = None
     is_final: bool = False
+
+
+@dataclass(frozen=True, eq=False)
+class PolicyDecision:
+    """Snapshot taken just before the environment receives the selected action.
+
+    The observer owns both NumPy arrays. The observation keeps its original
+    shape and probs contains one entry per action, without a batch dimension.
+    """
+
+    observation: np.ndarray
+    probs: np.ndarray
+    action: int
+
+
+DecisionCallback = Callable[[PolicyDecision], None]
 
 
 class TrainingConfig(BaseModel):
